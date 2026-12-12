@@ -412,9 +412,10 @@ export interface Related {
   services?: { name: string; namespace: string; ports: string; ready: number; notReady: number; selects: boolean }[];
   configMaps?: { name: string; exists: boolean; keys?: string[]; missingKeys?: string[]; updatedAt?: string }[];
   secrets?: { name: string; exists: boolean; readable: boolean; keys?: string[]; missingKeys?: string[] }[];
-  claims?: { name: string; phase: string; storageClass?: string; volume?: string }[];
+  claims?: { name: string; phase: string; storageClass?: string; volume?: string; conditions?: string[] }[];
   nodes?: NodeInfo[];
   hosts?: { host: string; port?: string; inCluster: boolean; service?: string; exists: boolean; ready: number }[];
+  clusterDNS?: { name: string; namespace: string; ports: string; ready: number; notReady: number; selects: boolean };
 }
 
 export interface RCAReport {

@@ -1,0 +1,2 @@
+CONTEXT   STATUS   NODES  PODS              CRITICAL  WARNING  HIGH  MEDIUM  LOW  NOTE
+kurix-p3  Healthy  2/2    32 (0 unhealthy)  0         0        14    12      11   

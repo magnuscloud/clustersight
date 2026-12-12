@@ -50,6 +50,7 @@ func TestDemoScenarios(t *testing.T) {
 		{"platform/report-generator", "image.changed", rca.High, []string{"status", "event", "rollout"}, "latset", "report-generator:1.4.2"},
 		{"application-dev/checkout-service", "config.missing-reference", rca.High, []string{"status", "event", "related", "rollout"}, "password", "--to-revision=1"},
 		{"analytics/spark-driver", "scheduling.insufficient-memory", rca.High, []string{"status", "event"}, "memory", "--requests=memory"},
+		{"application-dev/media-exporter", "storage.claim-resize-pending", rca.Low, []string{"related"}, "media-archive", "kubectl get pvc media-archive -n application-dev"},
 		{"application-dev/pod/payment-service-7d9f8c2-akxps", "dependency.endpoint-changed", rca.High, []string{"previous-log"}, "DB_HOST", "deployment/payment-service"},
 	}
 	for _, tc := range cases {

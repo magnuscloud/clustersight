@@ -551,9 +551,21 @@ func (c *collector) related(ctx context.Context) {
 			if pvc.Spec.StorageClassName != nil {
 				cr.StorageClass = *pvc.Spec.StorageClassName
 			}
+			for _, cond := range pvc.Status.Conditions {
+				if cond.Status == corev1.ConditionTrue {
+					cr.Conditions = append(cr.Conditions, string(cond.Type))
+				}
+			}
 			c.w.objects["PersistentVolumeClaim/"+cr.Name] = true
 		}
 		rel.Claims = append(rel.Claims, cr)
+	}
+
+	// Cluster DNS, but only when the logs already show name resolution
+	// failures: if CoreDNS has no ready endpoints, every dependency lookup
+	// fails and the per-host dependency rule would only report symptoms.
+	if c.hasDNSErrors() {
+		c.clusterDNS(ctx)
 	}
 
 	// Nodes the pods run on.
@@ -570,6 +582,38 @@ func (c *collector) related(ctx context.Context) {
 		}
 		rel.Nodes = append(rel.Nodes, inspect.NodeInfoOf(node))
 	}
+}
+
+// hasDNSErrors reports whether any collected log line looks like a name
+// resolution failure.
+func (c *collector) hasDNSErrors() bool {
+	for _, pe := range c.rep.Evidence.Pods {
+		for _, l := range pe.Logs {
+			for _, e := range l.ErrorLines {
+				if dnsError.MatchString(e.Text) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// clusterDNS records the kube-system/kube-dns Service and its ready
+// endpoints, but only when the Service actually has EndpointSlices: with
+// no endpoint information at all, "zero ready" would be a guess, and Kurix
+// does not guess. A missing Service or a permission error is ignored.
+func (c *collector) clusterDNS(ctx context.Context) {
+	s, err := c.cs.CoreV1().Services("kube-system").Get(ctx, "kube-dns", metav1.GetOptions{})
+	if err != nil {
+		return
+	}
+	slices, err := c.cs.DiscoveryV1().EndpointSlices("kube-system").List(ctx, metav1.ListOptions{LabelSelector: discoveryv1.LabelServiceName + "=kube-dns"})
+	if err != nil || len(slices.Items) == 0 {
+		return
+	}
+	ref := c.serviceRef(ctx, s, false)
+	c.rep.Evidence.Related.ClusterDNS = &ref
 }
 
 // keyRefs maps object names to the keys referenced (nil set = whole object).

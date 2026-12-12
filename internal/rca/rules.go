@@ -19,7 +19,11 @@ type facts struct {
 	logs []logFact
 	// containers are the troubled containers of the collected pods.
 	containers []containerFact
-	used       map[string]bool // citations already explained by a cause
+	// clusterDNSDown is set once the cluster DNS rule matches, so the
+	// per-endpoint dependency rule does not restate every resolution
+	// failure as a separate cause.
+	clusterDNSDown bool
+	used           map[string]bool // citations already explained by a cause
 }
 
 type logFact struct {
@@ -233,6 +237,7 @@ var rules = []rule{
 	{"pods can be scheduled (resources, selectors, taints)", ruleUnschedulable},
 	{"volume claims are bound", ruleClaims},
 	{"pod creation is not blocked (quota, admission)", ruleFailedCreate},
+	{"cluster DNS is up (CoreDNS has ready endpoints)", ruleClusterDNS},
 	{"dependencies named in the logs are reachable (DNS, Service, endpoints, port)", ruleDependency},
 	{"the application does not fail at startup (configuration, files, permissions)", ruleAppStartup},
 	{"the container command exists and can run (exit codes 126, 127, 139)", ruleExitCode},
@@ -640,6 +645,18 @@ func ruleClaims(f *facts) []Cause {
 	var out []Cause
 	for _, cl := range f.rep.Evidence.Related.Claims {
 		if cl.Phase == "Bound" {
+			if resize := resizeCondition(cl.Conditions); resize != "" {
+				out = append(out, Cause{
+					ID: "storage.claim-resize-pending", Category: "Storage", Confidence: Low,
+					Title:       fmt.Sprintf("Volume claim %s is bound but its expansion is not complete (%s)", cl.Name, resize),
+					Explanation: "The claim was enlarged, but the volume or filesystem resize has not finished. The pod may keep seeing the old size until the resize completes; if it is stuck, writes can fail once the old space fills.",
+					Citations:   []Citation{{Source: "related", Ref: "PersistentVolumeClaim " + f.ns() + "/" + cl.Name, Text: "phase Bound, condition " + resize + storageClass(cl.StorageClass)}},
+					Fixes: []Fix{
+						{Title: "Check the claim and whether its storage class allows expansion", Command: fmt.Sprintf("kubectl get pvc %s -n %s -o yaml", cl.Name, f.ns())},
+						{Title: "The filesystem resize usually completes the next time a pod mounts it: restart the pod, or use a CSI driver that resizes online"},
+					},
+				})
+			}
 			continue
 		}
 		cits := []Citation{{Source: "related", Ref: "PersistentVolumeClaim " + f.ns() + "/" + cl.Name, Text: "phase " + cl.Phase + storageClass(cl.StorageClass)}}
@@ -678,6 +695,19 @@ func storageClass(sc string) string {
 	return " (storage class " + sc + ")"
 }
 
+// resizeCondition returns the claim condition that marks an unfinished
+// volume expansion, preferring the filesystem step over the volume step.
+func resizeCondition(conds []string) string {
+	for _, want := range []string{"FileSystemResizePending", "Resizing"} {
+		for _, c := range conds {
+			if c == want {
+				return c
+			}
+		}
+	}
+	return ""
+}
+
 // ---- pod creation -----------------------------------------------------------------
 
 var (
@@ -706,6 +736,37 @@ func ruleFailedCreate(f *facts) []Cause {
 		c.Fixes = []Fix{{Title: "Resolve the error in the FailedCreate event"}}
 	}
 	return []Cause{c}
+}
+
+// ---- cluster DNS ------------------------------------------------------------------
+
+func ruleClusterDNS(f *facts) []Cause {
+	svc := f.rep.Evidence.Related.ClusterDNS
+	// Only meaningful when ClusterDNS was collected (the logs already show
+	// resolution failures) and the Service has no ready endpoints.
+	if svc == nil || svc.Ready > 0 {
+		return nil
+	}
+	lfs, cits := f.logsMatching(dnsError, 3)
+	if len(lfs) == 0 {
+		return nil
+	}
+	f.clusterDNSDown = true
+	for _, l := range lfs {
+		f.used["log/"+l.line.Text] = true
+	}
+	cits = append(cits, Citation{Source: "related", Ref: "Service kube-system/" + svc.Name, Text: fmt.Sprintf("exists, %d ready endpoints", svc.Ready)})
+	return []Cause{{
+		ID: "dns.cluster-down", Category: "Dependency", Confidence: High,
+		Title:       "Cluster DNS (CoreDNS) has no ready endpoints",
+		Explanation: "The app's logs show name-resolution failures, and the cluster's kube-dns Service has no ready endpoints, so no pod can resolve Service names until CoreDNS is healthy.",
+		Citations:   cits,
+		Fixes: []Fix{
+			{Title: "Check the CoreDNS pods", Command: "kubectl get pods -n kube-system -l k8s-app=kube-dns"},
+			{Title: "Read their logs and events", Command: "kubectl -n kube-system logs -l k8s-app=kube-dns --tail=50"},
+			{Title: "If CoreDNS is wedged, restart it", Command: "kubectl -n kube-system rollout restart deployment/coredns"},
+		},
+	}}
 }
 
 // ---- dependencies -----------------------------------------------------------------
@@ -740,6 +801,11 @@ func ruleDependency(f *facts) []Cause {
 	}
 	var out []Cause
 	for _, g := range groups {
+		// A cluster-wide DNS outage already explains every resolution
+		// failure; do not restate each host as its own cause.
+		if f.clusterDNSDown && dnsError.MatchString(g.lines[0].line.Text) {
+			continue
+		}
 		for _, l := range g.lines {
 			f.used["log/"+l.line.Text] = true
 		}
@@ -1096,13 +1162,47 @@ func ruleNode(f *facts) []Cause {
 					{Title: "Drain it so pods move to healthy nodes", Command: "kubectl drain " + n.Name + " --ignore-daemonsets --delete-emptydir-data"}},
 			})
 		case len(n.Conditions) > 0 && !f.haveHigh():
-			out = append(out, Cause{ID: "node.pressure", Category: "Node", Confidence: Low,
-				Title:       "Node " + n.Name + " reports " + strings.Join(n.Conditions, ", "),
-				Explanation: "The node is short of a resource; this can slow or kill the pod's containers, but may not be the main cause.",
-				Citations:   cits,
-				Fixes:       []Fix{{Title: "Free capacity on the node or move the workload", Command: "kubectl top node " + n.Name}},
-			})
+			out = append(out, pressureCauses(n.Name, n.Conditions, cits)...)
 		}
+	}
+	return out
+}
+
+// pressureCauses turns a node's active pressure conditions into specific
+// causes, so the fix names the resource that is actually short.
+func pressureCauses(node string, conds []string, cits []Citation) []Cause {
+	var out []Cause
+	for _, cond := range conds {
+		c := Cause{Category: "Node", Confidence: Medium, Citations: cits}
+		switch cond {
+		case "DiskPressure":
+			c.ID, c.Title = "node.disk-pressure", "Node "+node+" is under DiskPressure"
+			c.Explanation = "The node's disk is filling up; the kubelet may evict pods and fail to pull images until space is reclaimed."
+			c.Fixes = []Fix{
+				{Title: "Free disk space on the node (unused images, container logs, emptyDir)", Command: "kubectl describe node " + node},
+				{Title: "Set ephemeral-storage requests and limits so pods are accounted for"},
+			}
+		case "MemoryPressure":
+			c.ID, c.Title = "node.memory-pressure", "Node "+node+" is under MemoryPressure"
+			c.Explanation = "The node is low on memory and the kubelet may evict pods; pods without memory limits can consume the node's capacity."
+			c.Fixes = []Fix{
+				{Title: "Set memory requests and limits so the node is not overcommitted", Command: "kubectl top node " + node},
+				{Title: "Free memory or add capacity (larger nodes or more replicas)"},
+			}
+		case "PIDPressure":
+			c.ID, c.Title = "node.pid-pressure", "Node "+node+" is under PIDPressure"
+			c.Explanation = "The node has too many processes; the kubelet may fail to start containers until the count drops."
+			c.Fixes = []Fix{{Title: "Find the process leak and raise the kubelet's pod PID limit if needed", Command: "kubectl describe node " + node}}
+		case "NetworkUnavailable":
+			c.ID, c.Title = "node.network-unavailable", "Node "+node+" has no network route configured"
+			c.Explanation = "The node's CNI is not ready, so pods on it cannot communicate."
+			c.Fixes = []Fix{{Title: "Check the CNI pods and the node's routes", Command: "kubectl get pods -n kube-system"}}
+		default:
+			c.ID, c.Title = "node.pressure", "Node "+node+" reports "+cond
+			c.Explanation = "The node is short of a resource; this can slow or kill the pod's containers."
+			c.Fixes = []Fix{{Title: "Free capacity on the node or move the workload", Command: "kubectl top node " + node}}
+		}
+		out = append(out, c)
 	}
 	return out
 }

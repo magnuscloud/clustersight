@@ -176,6 +176,26 @@ func extraObjects(now time.Time) []runtime.Object {
 	}
 	jobPod.Spec.NodeName = "ip-10-0-2-21"
 
+	// A workload whose volume expansion is stuck mid-resize: the claim is
+	// Bound but waits on the filesystem resize, so the pod keeps crashing.
+	scName := "gp3"
+	archive := &corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "application-dev", Name: "media-archive"},
+		Spec:       corev1.PersistentVolumeClaimSpec{StorageClassName: &scName},
+		Status: corev1.PersistentVolumeClaimStatus{Phase: corev1.ClaimBound,
+			Conditions: []corev1.PersistentVolumeClaimCondition{
+				{Type: corev1.PersistentVolumeClaimFileSystemResizePending, Status: corev1.ConditionTrue},
+			}},
+	}
+	media := deployment("application-dev", "media-exporter", "example.com/media-exporter:1.0.0", 1, 0, ago(4*24*time.Hour))
+	media.Spec.Template.Spec.Volumes = []corev1.Volume{{Name: "archive",
+		VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: archive.Name}}}}
+	mediaRS := replicaSet(media, "media-exporter-6a1b2c", 1, 1, 0, ago(4*time.Hour))
+	mediaPod := pod("application-dev", "media-exporter-6a1b2c-x9k2p", "media-exporter", "example.com/media-exporter:1.0.0", "ip-10-0-2-21", "CrashLoopBackOff", ago(3*time.Hour))
+	mediaPod.Spec = *media.Spec.Template.Spec.DeepCopy()
+	mediaPod.Spec.NodeName = "ip-10-0-2-21"
+	mediaPod.Labels = map[string]string{"app": "media-exporter"}
+
 	return []runtime.Object{
 		db, endpointSlice("application-dev", "payments-db", 1, 0, 5432),
 		checkoutDB, endpointSlice("application-dev", "checkout-db", 1, 0, 5432),
@@ -185,6 +205,7 @@ func extraObjects(now time.Time) []runtime.Object {
 		secret("payments-db", "password", "username"),
 		secret("checkout-db", "db-password", "username"),
 		job, jobPod,
+		archive, media, mediaRS, mediaPod,
 		event("analytics", job.Name+".failed", "Job", job.Name, corev1.EventTypeWarning, "BackoffLimitExceeded",
 			"Job has reached the specified backoff limit", "job-controller", 1, now.Add(-15*time.Minute)),
 	}

@@ -1,0 +1,983 @@
+{
+  "context": "kurix-p3",
+  "generatedAt": "2026-12-10T02:50:54.6288986Z",
+  "counts": {
+    "high": 14,
+    "medium": 12,
+    "low": 11
+  },
+  "areas": [
+    {
+      "area": "network",
+      "title": "Networking",
+      "counts": {
+        "high": 5,
+        "medium": 3,
+        "low": 3
+      },
+      "checks": 17,
+      "passed": 6
+    },
+    {
+      "area": "security",
+      "title": "Security and RBAC",
+      "counts": {
+        "high": 8,
+        "medium": 5,
+        "low": 4
+      },
+      "checks": 13,
+      "passed": 1
+    },
+    {
+      "area": "config",
+      "title": "Configuration",
+      "counts": {
+        "high": 1,
+        "medium": 4,
+        "low": 4
+      },
+      "checks": 7,
+      "passed": 0
+    }
+  ],
+  "checks": [
+    {
+      "id": "NET-01",
+      "area": "network",
+      "title": "Service selector matches no pods",
+      "severity": "High",
+      "why": "A Service whose selector matches no pod has no endpoints, so every connection to it fails.",
+      "failed": 1
+    },
+    {
+      "id": "NET-02",
+      "area": "network",
+      "title": "Service has no ready endpoints",
+      "severity": "Medium",
+      "why": "Pods match the selector but none is ready, so the Service refuses or drops traffic.",
+      "failed": 0
+    },
+    {
+      "id": "NET-03",
+      "area": "network",
+      "title": "Service target port not exposed by its pods",
+      "severity": "High",
+      "why": "Traffic is forwarded to a port the backing containers do not declare.",
+      "failed": 1
+    },
+    {
+      "id": "NET-04",
+      "area": "network",
+      "title": "LoadBalancer has no external address",
+      "severity": "Medium",
+      "why": "The cloud load balancer was not provisioned, so the Service is unreachable from outside.",
+      "failed": 0
+    },
+    {
+      "id": "NET-05",
+      "area": "network",
+      "title": "LoadBalancer open to every source address",
+      "severity": "Low",
+      "why": "No internal annotation and no loadBalancerSourceRanges: the load balancer accepts traffic from anywhere.",
+      "failed": 1
+    },
+    {
+      "id": "NET-06",
+      "area": "network",
+      "title": "Cluster DNS unavailable",
+      "severity": "High",
+      "why": "Without a ready kube-dns Service, pods cannot resolve Service names.",
+      "failed": 0
+    },
+    {
+      "id": "NET-07",
+      "area": "network",
+      "title": "Cluster DNS has a single ready replica",
+      "severity": "Low",
+      "why": "One DNS pod is a single point of failure for every name lookup in the cluster.",
+      "failed": 0
+    },
+    {
+      "id": "NET-08",
+      "area": "network",
+      "title": "Ingress backend Service not found",
+      "severity": "High",
+      "why": "The Ingress routes to a Service that does not exist, so the controller answers 503.",
+      "failed": 1
+    },
+    {
+      "id": "NET-09",
+      "area": "network",
+      "title": "Ingress backend port not on the Service",
+      "severity": "High",
+      "why": "The Ingress names a Service port that the Service does not define.",
+      "failed": 1
+    },
+    {
+      "id": "NET-10",
+      "area": "network",
+      "title": "Ingress backend has no ready endpoints",
+      "severity": "Medium",
+      "why": "The route exists but nothing behind it is ready to serve.",
+      "failed": 0
+    },
+    {
+      "id": "NET-11",
+      "area": "network",
+      "title": "Ingress class not found",
+      "severity": "Medium",
+      "why": "No controller claims an Ingress whose class does not exist, or which has no class when there is no default.",
+      "failed": 1
+    },
+    {
+      "id": "NET-12",
+      "area": "network",
+      "title": "Ingress TLS Secret not found",
+      "severity": "High",
+      "why": "The controller cannot serve HTTPS for the host without its certificate Secret.",
+      "failed": 1
+    },
+    {
+      "id": "NET-13",
+      "area": "network",
+      "title": "Host and path claimed by more than one Ingress",
+      "severity": "Medium",
+      "why": "Two Ingresses for the same host and path conflict; which one wins depends on the controller.",
+      "failed": 0
+    },
+    {
+      "id": "NET-14",
+      "area": "network",
+      "title": "Ingress has no address",
+      "severity": "Low",
+      "why": "No controller has admitted the Ingress yet.",
+      "failed": 1
+    },
+    {
+      "id": "NET-15",
+      "area": "network",
+      "title": "Namespace has no NetworkPolicy",
+      "severity": "Medium",
+      "why": "Without a NetworkPolicy every pod accepts traffic from every other pod in the cluster.",
+      "failed": 1
+    },
+    {
+      "id": "NET-16",
+      "area": "network",
+      "title": "NetworkPolicy selects no pods",
+      "severity": "Low",
+      "why": "A policy whose podSelector matches nothing has no effect, often because of a label typo.",
+      "failed": 1
+    },
+    {
+      "id": "NET-17",
+      "area": "network",
+      "title": "Service backends blocked by NetworkPolicy",
+      "severity": "Medium",
+      "why": "Every backend of the Service is isolated for ingress and no policy allows any traffic in.",
+      "failed": 1
+    },
+    {
+      "id": "SEC-01",
+      "area": "security",
+      "title": "Privileged container",
+      "severity": "High",
+      "why": "A privileged container has full access to the node and can escape to it.",
+      "failed": 1
+    },
+    {
+      "id": "SEC-02",
+      "area": "security",
+      "title": "Pod shares host namespaces",
+      "severity": "High",
+      "why": "hostNetwork, hostPID or hostIPC lets the pod see and reach the node's network or processes.",
+      "failed": 1
+    },
+    {
+      "id": "SEC-03",
+      "area": "security",
+      "title": "hostPath volume",
+      "severity": "High",
+      "why": "A hostPath mount exposes the node's filesystem to the container.",
+      "failed": 1
+    },
+    {
+      "id": "SEC-04",
+      "area": "security",
+      "title": "Dangerous Linux capabilities added",
+      "severity": "High",
+      "why": "Capabilities such as SYS_ADMIN or NET_ADMIN give a container node-level powers.",
+      "failed": 1
+    },
+    {
+      "id": "SEC-05",
+      "area": "security",
+      "title": "Container runs as root (UID 0)",
+      "severity": "High",
+      "why": "runAsUser: 0 runs the process as root; a container escape lands as root on the node.",
+      "failed": 1
+    },
+    {
+      "id": "SEC-06",
+      "area": "security",
+      "title": "Non-root not enforced",
+      "severity": "Medium",
+      "why": "Neither runAsNonRoot: true nor a non-zero runAsUser is set, so the image decides, and many images run as root.",
+      "failed": 3
+    },
+    {
+      "id": "SEC-07",
+      "area": "security",
+      "title": "Container hardening incomplete",
+      "severity": "Low",
+      "why": "allowPrivilegeEscalation: false, drop ALL capabilities, readOnlyRootFilesystem and a seccomp profile are the Restricted Pod Security baseline.",
+      "failed": 4
+    },
+    {
+      "id": "SEC-08",
+      "area": "security",
+      "title": "Workload runs with cluster-admin rights",
+      "severity": "High",
+      "why": "Its ServiceAccount is bound to cluster-admin (or a wildcard role) and the token is mounted, so a compromise of the pod is a compromise of the cluster.",
+      "failed": 1
+    },
+    {
+      "id": "RBAC-01",
+      "area": "security",
+      "title": "cluster-admin granted",
+      "severity": "High",
+      "why": "cluster-admin allows every action on every resource; grant it to break-glass identities only.",
+      "failed": 1
+    },
+    {
+      "id": "RBAC-02",
+      "area": "security",
+      "title": "Role grants wildcard access",
+      "severity": "Medium",
+      "why": "verbs: [\"*\"] on resources: [\"*\"] is admin access, often granted by accident.",
+      "failed": 1
+    },
+    {
+      "id": "RBAC-03",
+      "area": "security",
+      "title": "Role can read Secrets cluster-wide",
+      "severity": "Medium",
+      "why": "get/list/watch on secrets across all namespaces exposes every credential in the cluster.",
+      "failed": 1
+    },
+    {
+      "id": "RBAC-04",
+      "area": "security",
+      "title": "Role can escalate privileges",
+      "severity": "High",
+      "why": "escalate, bind and impersonate let the holder grant itself any permission.",
+      "failed": 0
+    },
+    {
+      "id": "RBAC-05",
+      "area": "security",
+      "title": "Access granted to anonymous or all users",
+      "severity": "High",
+      "why": "Bindings to system:anonymous, system:unauthenticated or system:authenticated apply to everyone who can reach the API server.",
+      "failed": 1
+    },
+    {
+      "id": "CFG-01",
+      "area": "config",
+      "title": "Resource requests missing",
+      "severity": "Medium",
+      "why": "Without CPU and memory requests the scheduler cannot place the pod reliably and it is evicted first under pressure.",
+      "failed": 2
+    },
+    {
+      "id": "CFG-02",
+      "area": "config",
+      "title": "Memory limit missing",
+      "severity": "Medium",
+      "why": "Without a memory limit one container can exhaust the node's memory and trigger evictions of others.",
+      "failed": 2
+    },
+    {
+      "id": "CFG-03",
+      "area": "config",
+      "title": "No readiness probe on a Service backend",
+      "severity": "Low",
+      "why": "Without a readiness probe the Service sends traffic to pods before they can serve it.",
+      "failed": 1
+    },
+    {
+      "id": "CFG-04",
+      "area": "config",
+      "title": "Mutable image tag",
+      "severity": "Low",
+      "why": "latest or no tag means a restart can silently run a different image than the one tested.",
+      "failed": 1
+    },
+    {
+      "id": "CFG-05",
+      "area": "config",
+      "title": "Namespace has no ResourceQuota",
+      "severity": "Low",
+      "why": "Without a quota one team's workloads can consume the whole cluster.",
+      "failed": 1
+    },
+    {
+      "id": "CFG-06",
+      "area": "config",
+      "title": "ResourceQuota nearly exhausted",
+      "severity": "High",
+      "why": "At 100% of a quota new pods and objects in the namespace are rejected.",
+      "failed": 1
+    },
+    {
+      "id": "CFG-07",
+      "area": "config",
+      "title": "Namespace does not enforce a Pod Security Standard",
+      "severity": "Low",
+      "why": "Without the pod-security.kubernetes.io/enforce label, Pod Security Admission allows privileged pods.",
+      "failed": 1
+    }
+  ],
+  "findings": [
+    {
+      "check": "CFG-06",
+      "area": "config",
+      "severity": "High",
+      "title": "ResourceQuota nearly exhausted",
+      "resource": {
+        "kind": "ResourceQuota",
+        "namespace": "assess-locked",
+        "name": "pods"
+      },
+      "message": "The quota is used up: new pods or objects that need pods are rejected in assess-locked.",
+      "evidence": [
+        "pods: used 1 of 1 (100%)"
+      ],
+      "fix": "Raise the quota or free capacity in the namespace.",
+      "command": "kubectl describe resourcequota -n assess-locked pods"
+    },
+    {
+      "check": "NET-01",
+      "area": "network",
+      "severity": "High",
+      "title": "Service selector matches no pods",
+      "resource": {
+        "kind": "Service",
+        "namespace": "assess-lab",
+        "name": "web-typo"
+      },
+      "message": "Selector app=wbe matches no pod in namespace assess-lab, so the Service has no endpoints and every connection to it fails.",
+      "evidence": [
+        "spec.selector: app=wbe",
+        "Pods matching the selector in assess-lab: 0",
+        "EndpointSlices: no ready endpoints",
+        "values of \"app\" on pods in assess-lab: ci-runner, debug-tools, node-agent, web"
+      ],
+      "fix": "Make spec.selector match the labels of the pods that should serve it (or the pod template's labels).",
+      "command": "kubectl get pods -n assess-lab --show-labels"
+    },
+    {
+      "check": "NET-03",
+      "area": "network",
+      "severity": "High",
+      "title": "Service target port not exposed by its pods",
+      "resource": {
+        "kind": "Service",
+        "namespace": "assess-lab",
+        "name": "web-metrics"
+      },
+      "message": "Port metrics (9113) targets the named port \"metrics\", which no selected pod declares, so it has no endpoints.",
+      "evidence": [
+        "spec.ports[metrics (9113)].targetPort: metrics",
+        "container ports declared by the selected pods: http=80"
+      ],
+      "fix": "Name the container port metrics or point targetPort at the port number the app listens on."
+    },
+    {
+      "check": "NET-08",
+      "area": "network",
+      "severity": "High",
+      "title": "Ingress backend Service not found",
+      "resource": {
+        "kind": "Ingress",
+        "namespace": "assess-lab",
+        "name": "shop"
+      },
+      "message": "Route shop.example.com/old points to Service legacy, which does not exist in assess-lab, so the controller answers 503.",
+      "evidence": [
+        "rule shop.example.com/old → service legacy port 80",
+        "Service assess-lab/legacy: not found"
+      ],
+      "fix": "Create the Service or correct the backend name.",
+      "command": "kubectl get svc -n assess-lab"
+    },
+    {
+      "check": "NET-09",
+      "area": "network",
+      "severity": "High",
+      "title": "Ingress backend port not on the Service",
+      "resource": {
+        "kind": "Ingress",
+        "namespace": "assess-lab",
+        "name": "shop"
+      },
+      "message": "Route shop.example.com/m uses port 8080 of Service web, which the Service does not define.",
+      "evidence": [
+        "rule shop.example.com/m → service web port 8080",
+        "Service ports (name:port): http:80"
+      ],
+      "fix": "Use one of the Service's port names or numbers."
+    },
+    {
+      "check": "NET-12",
+      "area": "network",
+      "severity": "High",
+      "title": "Ingress TLS Secret not found",
+      "resource": {
+        "kind": "Ingress",
+        "namespace": "assess-lab",
+        "name": "shop"
+      },
+      "message": "TLS Secret shop-tls-missing does not exist in assess-lab, so HTTPS for shop.example.com falls back to the controller's default certificate or fails.",
+      "evidence": [
+        "spec.tls.secretName: shop-tls-missing",
+        "hosts: shop.example.com",
+        "Secret assess-lab/shop-tls-missing: not found"
+      ],
+      "fix": "Create the certificate Secret (for example with cert-manager) or fix the name."
+    },
+    {
+      "check": "RBAC-01",
+      "area": "security",
+      "severity": "High",
+      "title": "cluster-admin granted",
+      "resource": {
+        "kind": "ClusterRoleBinding",
+        "name": "assess-lab-deployer-admin"
+      },
+      "message": "cluster-admin is granted to ServiceAccount assess-lab/deployer.",
+      "evidence": [
+        "roleRef: ClusterRole cluster-admin",
+        "subjects: ServiceAccount assess-lab/deployer"
+      ],
+      "fix": "Replace it with a role scoped to what the subject needs; keep cluster-admin for break-glass access.",
+      "command": "kubectl get clusterrolebinding assess-lab-deployer-admin -o yaml"
+    },
+    {
+      "check": "RBAC-05",
+      "area": "security",
+      "severity": "High",
+      "title": "Access granted to anonymous or all users",
+      "resource": {
+        "kind": "ClusterRoleBinding",
+        "name": "assess-lab-everyone-view"
+      },
+      "message": "ClusterRole view is granted cluster-wide to Group system:authenticated.",
+      "evidence": [
+        "roleRef: ClusterRole view",
+        "subjects: Group system:authenticated"
+      ],
+      "fix": "Bind the role to named users, groups or ServiceAccounts instead.",
+      "command": "kubectl get clusterrolebinding assess-lab-everyone-view -o yaml"
+    },
+    {
+      "check": "SEC-01",
+      "area": "security",
+      "severity": "High",
+      "title": "Privileged container",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "debug-tools"
+      },
+      "message": "1 container runs privileged, with full access to the node's devices and kernel.",
+      "evidence": [
+        "spec.containers[debug].securityContext.privileged: true"
+      ],
+      "fix": "Remove privileged: true; grant only the specific capability the container needs."
+    },
+    {
+      "check": "SEC-02",
+      "area": "security",
+      "severity": "High",
+      "title": "Pod shares host namespaces",
+      "resource": {
+        "kind": "DaemonSet",
+        "namespace": "assess-lab",
+        "name": "node-agent"
+      },
+      "message": "The pod shares the node's network and process namespace, so it can reach node-local services and see other workloads.",
+      "evidence": [
+        "spec.hostNetwork: true",
+        "spec.hostPID: true"
+      ],
+      "fix": "Remove the host namespace settings unless this is a node agent that needs them."
+    },
+    {
+      "check": "SEC-03",
+      "area": "security",
+      "severity": "High",
+      "title": "hostPath volume",
+      "resource": {
+        "kind": "DaemonSet",
+        "namespace": "assess-lab",
+        "name": "node-agent"
+      },
+      "message": "The pod mounts a sensitive part of the node's filesystem (root, system directories or the container runtime socket), which allows taking over the node.",
+      "evidence": [
+        "spec.volumes[root].hostPath.path: /"
+      ],
+      "fix": "Use a PersistentVolume, ConfigMap or emptyDir instead; if a node agent needs it, mount it read-only and as narrowly as possible."
+    },
+    {
+      "check": "SEC-04",
+      "area": "security",
+      "severity": "High",
+      "title": "Dangerous Linux capabilities added",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "debug-tools"
+      },
+      "message": "Containers add Linux capabilities that give node-level powers.",
+      "evidence": [
+        "spec.containers[debug].securityContext.capabilities.add: SYS_ADMIN"
+      ],
+      "fix": "Drop ALL capabilities and add back only narrow ones (for example NET_BIND_SERVICE)."
+    },
+    {
+      "check": "SEC-05",
+      "area": "security",
+      "severity": "High",
+      "title": "Container runs as root (UID 0)",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "debug-tools"
+      },
+      "message": "The container process is configured to run as root.",
+      "evidence": [
+        "spec.containers[debug].securityContext.runAsUser: 0"
+      ],
+      "fix": "Set runAsUser to a non-zero UID and runAsNonRoot: true (build the image with a non-root USER)."
+    },
+    {
+      "check": "SEC-08",
+      "area": "security",
+      "severity": "High",
+      "title": "Workload runs with cluster-admin rights",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "ci-runner"
+      },
+      "message": "It runs as ServiceAccount deployer, which has cluster-admin through ClusterRoleBinding assess-lab-deployer-admin, and the token is mounted into every container.",
+      "evidence": [
+        "spec.serviceAccountName: deployer",
+        "automountServiceAccountToken: not false",
+        "cluster-admin through ClusterRoleBinding assess-lab-deployer-admin"
+      ],
+      "fix": "Give the ServiceAccount a Role with only the permissions it needs, and set automountServiceAccountToken: false if it does not call the API."
+    },
+    {
+      "check": "CFG-01",
+      "area": "config",
+      "severity": "Medium",
+      "title": "Resource requests missing",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "debug-tools"
+      },
+      "message": "Containers have no CPU or memory request, so the scheduler places them blind and they are evicted first under pressure.",
+      "evidence": [
+        "spec.containers[debug].resources: resources.requests.cpu, memory not set"
+      ],
+      "fix": "Set resources.requests for cpu and memory from observed usage (or add a LimitRange with defaults to the namespace)."
+    },
+    {
+      "check": "CFG-01",
+      "area": "config",
+      "severity": "Medium",
+      "title": "Resource requests missing",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "web"
+      },
+      "message": "Containers have no CPU or memory request, so the scheduler places them blind and they are evicted first under pressure.",
+      "evidence": [
+        "spec.containers[web].resources: resources.requests.cpu, memory not set"
+      ],
+      "fix": "Set resources.requests for cpu and memory from observed usage (or add a LimitRange with defaults to the namespace)."
+    },
+    {
+      "check": "CFG-02",
+      "area": "config",
+      "severity": "Medium",
+      "title": "Memory limit missing",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "debug-tools"
+      },
+      "message": "Containers have no memory limit, so one leak can exhaust the node's memory.",
+      "evidence": [
+        "spec.containers[debug].resources.limits.memory: not set"
+      ],
+      "fix": "Set resources.limits.memory a little above peak usage."
+    },
+    {
+      "check": "CFG-02",
+      "area": "config",
+      "severity": "Medium",
+      "title": "Memory limit missing",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "web"
+      },
+      "message": "Containers have no memory limit, so one leak can exhaust the node's memory.",
+      "evidence": [
+        "spec.containers[web].resources.limits.memory: not set"
+      ],
+      "fix": "Set resources.limits.memory a little above peak usage."
+    },
+    {
+      "check": "NET-11",
+      "area": "network",
+      "severity": "Medium",
+      "title": "Ingress class not found",
+      "resource": {
+        "kind": "Ingress",
+        "namespace": "assess-lab",
+        "name": "shop"
+      },
+      "message": "spec.ingressClassName is \"nginx-missing\" but no IngressClass of that name exists, so no controller serves this Ingress.",
+      "evidence": [
+        "spec.ingressClassName: nginx-missing",
+        "IngressClasses: none"
+      ],
+      "fix": "Use one of the existing IngressClass names.",
+      "command": "kubectl get ingressclass"
+    },
+    {
+      "check": "NET-15",
+      "area": "network",
+      "severity": "Medium",
+      "title": "Namespace has no NetworkPolicy",
+      "resource": {
+        "kind": "Namespace",
+        "name": "assess-lab"
+      },
+      "message": "No NetworkPolicy exists in assess-lab, so its 4 pods accept traffic from any pod in the cluster.",
+      "evidence": [
+        "NetworkPolicies in assess-lab: 0"
+      ],
+      "fix": "Add a default-deny ingress policy and allow only the traffic each app needs."
+    },
+    {
+      "check": "NET-17",
+      "area": "network",
+      "severity": "Medium",
+      "title": "Service backends blocked by NetworkPolicy",
+      "resource": {
+        "kind": "Service",
+        "namespace": "assess-locked",
+        "name": "billing"
+      },
+      "message": "Every backend of this Service (1 pod) is selected by ingress policies with no allow rules (deny-all), so no client can reach it.",
+      "evidence": [
+        "NetworkPolicies isolating the backends: deny-all",
+        "ingress rules allowing traffic to them: 0",
+        "(applies when the cluster's CNI enforces NetworkPolicy)"
+      ],
+      "fix": "Add a NetworkPolicy that allows ingress to these pods from their clients."
+    },
+    {
+      "check": "RBAC-02",
+      "area": "security",
+      "severity": "Medium",
+      "title": "Role grants wildcard access",
+      "resource": {
+        "kind": "RoleBinding",
+        "namespace": "assess-lab",
+        "name": "wildcard"
+      },
+      "message": "Role wildcard grants every verb on every resource in assess-lab to User jane@example.com.",
+      "evidence": [
+        "roleRef: Role wildcard",
+        "subjects: User jane@example.com",
+        "rule: apiGroups=[*] resources=[*] verbs=[*]"
+      ],
+      "fix": "List the specific resources and verbs the subject needs (or use the built-in admin/edit roles).",
+      "command": "kubectl get rolebinding -n assess-lab wildcard -o yaml"
+    },
+    {
+      "check": "RBAC-03",
+      "area": "security",
+      "severity": "Medium",
+      "title": "Role can read Secrets cluster-wide",
+      "resource": {
+        "kind": "ClusterRoleBinding",
+        "name": "assess-lab-ops-read"
+      },
+      "message": "ClusterRole assess-lab-read-secrets lets Group assess-lab-ops read Secrets in every namespace.",
+      "evidence": [
+        "roleRef: ClusterRole assess-lab-read-secrets",
+        "subjects: Group assess-lab-ops",
+        "rule: apiGroups=[\"\"] resources=[secrets,pods] verbs=[get,list,watch]"
+      ],
+      "fix": "Use a RoleBinding in the namespaces it needs, or restrict resourceNames.",
+      "command": "kubectl get clusterrolebinding assess-lab-ops-read -o yaml"
+    },
+    {
+      "check": "SEC-06",
+      "area": "security",
+      "severity": "Medium",
+      "title": "Non-root not enforced",
+      "resource": {
+        "kind": "DaemonSet",
+        "namespace": "assess-lab",
+        "name": "node-agent"
+      },
+      "message": "Nothing stops agent from running as root: neither runAsNonRoot: true nor a non-zero runAsUser is set.",
+      "evidence": [
+        "spec.securityContext.runAsNonRoot: not set",
+        "containers' securityContext.runAsNonRoot / runAsUser: not set (agent)"
+      ],
+      "fix": "Set securityContext.runAsNonRoot: true and a non-zero runAsUser."
+    },
+    {
+      "check": "SEC-06",
+      "area": "security",
+      "severity": "Medium",
+      "title": "Non-root not enforced",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "ci-runner"
+      },
+      "message": "Nothing stops runner from running as root: neither runAsNonRoot: true nor a non-zero runAsUser is set.",
+      "evidence": [
+        "spec.securityContext.runAsNonRoot: not set",
+        "containers' securityContext.runAsNonRoot / runAsUser: not set (runner)"
+      ],
+      "fix": "Set securityContext.runAsNonRoot: true and a non-zero runAsUser."
+    },
+    {
+      "check": "SEC-06",
+      "area": "security",
+      "severity": "Medium",
+      "title": "Non-root not enforced",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "web"
+      },
+      "message": "Nothing stops web from running as root: neither runAsNonRoot: true nor a non-zero runAsUser is set.",
+      "evidence": [
+        "spec.securityContext.runAsNonRoot: not set",
+        "containers' securityContext.runAsNonRoot / runAsUser: not set (web)"
+      ],
+      "fix": "Set securityContext.runAsNonRoot: true and a non-zero runAsUser."
+    },
+    {
+      "check": "CFG-03",
+      "area": "config",
+      "severity": "Low",
+      "title": "No readiness probe on a Service backend",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "web"
+      },
+      "message": "The workload backs a Service but has no readiness probe, so traffic reaches pods before they can serve it.",
+      "evidence": [
+        "readinessProbe: not set on web"
+      ],
+      "fix": "Add a readinessProbe (an HTTP health endpoint or TCP check)."
+    },
+    {
+      "check": "CFG-04",
+      "area": "config",
+      "severity": "Low",
+      "title": "Mutable image tag",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "debug-tools"
+      },
+      "message": "Images use latest or no tag, so a restart can pull a different build.",
+      "evidence": [
+        "spec.containers[debug].image: busybox:latest"
+      ],
+      "fix": "Pin a version tag or, better, a digest (image@sha256:…)."
+    },
+    {
+      "check": "CFG-05",
+      "area": "config",
+      "severity": "Low",
+      "title": "Namespace has no ResourceQuota",
+      "resource": {
+        "kind": "Namespace",
+        "name": "assess-lab"
+      },
+      "message": "Namespace assess-lab has 6 pods and no ResourceQuota, so nothing caps what it can consume.",
+      "evidence": [
+        "ResourceQuotas in assess-lab: 0"
+      ],
+      "fix": "Add a ResourceQuota for requests.cpu, requests.memory and pods."
+    },
+    {
+      "check": "CFG-07",
+      "area": "config",
+      "severity": "Low",
+      "title": "Namespace does not enforce a Pod Security Standard",
+      "resource": {
+        "kind": "Namespace",
+        "name": "assess-lab"
+      },
+      "message": "Pod Security Admission does not restrict pods in assess-lab, so privileged pods are accepted.",
+      "evidence": [
+        "label pod-security.kubernetes.io/enforce: not set"
+      ],
+      "fix": "Label the namespace pod-security.kubernetes.io/enforce=baseline (or restricted); try it first with the warn label.",
+      "command": "kubectl label --dry-run=server --overwrite ns assess-lab pod-security.kubernetes.io/enforce=baseline"
+    },
+    {
+      "check": "NET-05",
+      "area": "network",
+      "severity": "Low",
+      "title": "LoadBalancer open to every source address",
+      "resource": {
+        "kind": "Service",
+        "namespace": "assess-lab",
+        "name": "web-public"
+      },
+      "message": "The load balancer accepts traffic from any address on 80/TCP.",
+      "evidence": [
+        "spec.type: LoadBalancer",
+        "spec.loadBalancerSourceRanges: not set",
+        "no internal load balancer annotation",
+        "status.loadBalancer.ingress: 134.33.231.125"
+      ],
+      "fix": "If it should not be public, add the internal annotation for your cloud, or restrict spec.loadBalancerSourceRanges to known CIDRs."
+    },
+    {
+      "check": "NET-14",
+      "area": "network",
+      "severity": "Low",
+      "title": "Ingress has no address",
+      "resource": {
+        "kind": "Ingress",
+        "namespace": "assess-lab",
+        "name": "shop"
+      },
+      "message": "No ingress controller has published an address for this Ingress yet.",
+      "evidence": [
+        "status.loadBalancer.ingress: empty"
+      ],
+      "fix": "Check that a controller for its class is running."
+    },
+    {
+      "check": "NET-16",
+      "area": "network",
+      "severity": "Low",
+      "title": "NetworkPolicy selects no pods",
+      "resource": {
+        "kind": "NetworkPolicy",
+        "namespace": "assess-locked",
+        "name": "allow-frontend"
+      },
+      "message": "spec.podSelector app=frontend matches none of the 1 pod in assess-locked, so the policy has no effect.",
+      "evidence": [
+        "spec.podSelector: app=frontend",
+        "pods in assess-locked matching it: 0"
+      ],
+      "fix": "Fix the selector labels, or delete the unused policy."
+    },
+    {
+      "check": "SEC-07",
+      "area": "security",
+      "severity": "Low",
+      "title": "Container hardening incomplete",
+      "resource": {
+        "kind": "DaemonSet",
+        "namespace": "assess-lab",
+        "name": "node-agent"
+      },
+      "message": "Containers lack parts of the Restricted Pod Security baseline.",
+      "evidence": [
+        "container agent: missing allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true, seccompProfile: RuntimeDefault"
+      ],
+      "fix": "Add a securityContext with allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true and seccompProfile.type: RuntimeDefault."
+    },
+    {
+      "check": "SEC-07",
+      "area": "security",
+      "severity": "Low",
+      "title": "Container hardening incomplete",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "ci-runner"
+      },
+      "message": "Containers lack parts of the Restricted Pod Security baseline.",
+      "evidence": [
+        "container runner: missing allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true, seccompProfile: RuntimeDefault"
+      ],
+      "fix": "Add a securityContext with allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true and seccompProfile.type: RuntimeDefault."
+    },
+    {
+      "check": "SEC-07",
+      "area": "security",
+      "severity": "Low",
+      "title": "Container hardening incomplete",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-lab",
+        "name": "web"
+      },
+      "message": "Containers lack parts of the Restricted Pod Security baseline.",
+      "evidence": [
+        "container web: missing allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true, seccompProfile: RuntimeDefault"
+      ],
+      "fix": "Add a securityContext with allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true and seccompProfile.type: RuntimeDefault."
+    },
+    {
+      "check": "SEC-07",
+      "area": "security",
+      "severity": "Low",
+      "title": "Container hardening incomplete",
+      "resource": {
+        "kind": "Deployment",
+        "namespace": "assess-locked",
+        "name": "billing"
+      },
+      "message": "Containers lack parts of the Restricted Pod Security baseline.",
+      "evidence": [
+        "container billing: missing readOnlyRootFilesystem: true"
+      ],
+      "fix": "Add a securityContext with allowPrivilegeEscalation: false, capabilities.drop: [ALL], readOnlyRootFilesystem: true and seccompProfile.type: RuntimeDefault."
+    }
+  ],
+  "scanned": {
+    "namespaces": 8,
+    "workloads": 5,
+    "pods": 32,
+    "services": 10,
+    "ingresses": 1,
+    "networkPolicies": 3,
+    "roleBindings": 98,
+    "resourceQuotas": 1
+  },
+  "skippedNamespaces": [
+    "calico-system",
+    "kube-node-lease",
+    "kube-public",
+    "kube-system",
+    "tigera-operator"
+  ]
+}

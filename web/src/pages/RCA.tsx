@@ -543,6 +543,15 @@ function RelatedView({ r }: { r: RCAReport }) {
       state: `ports ${s.ports || "-"} · ${s.ready} ready, ${s.notReady} not ready endpoints`,
       bad: s.ready === 0,
     });
+  if (rel.clusterDNS) {
+    const d = rel.clusterDNS;
+    rows.push({
+      kind: "Cluster DNS",
+      name: `${d.namespace}/${d.name}`,
+      state: `ports ${d.ports || "-"} · ${d.ready} ready, ${d.notReady} not ready endpoints`,
+      bad: d.ready === 0,
+    });
+  }
   for (const h of rel.hosts ?? [])
     rows.push({
       kind: "Host in logs",
@@ -574,13 +583,20 @@ function RelatedView({ r }: { r: RCAReport }) {
           : "exists (keys not readable)",
       bad: !s.exists || !!s.missingKeys?.length,
     });
-  for (const c of rel.claims ?? [])
+  for (const c of rel.claims ?? []) {
+    const conds = c.conditions ?? [];
     rows.push({
       kind: "Volume claim",
       name: c.name,
-      state: c.phase + (c.storageClass ? ` (${c.storageClass})` : ""),
-      bad: c.phase !== "Bound",
+      state:
+        c.phase +
+        (c.storageClass ? ` (${c.storageClass})` : "") +
+        (conds.length ? ` · ${conds.join(", ")}` : ""),
+      bad:
+        c.phase !== "Bound" ||
+        conds.some((x) => x === "Resizing" || x === "FileSystemResizePending"),
     });
+  }
   for (const n of rel.nodes ?? [])
     rows.push({
       kind: "Node",

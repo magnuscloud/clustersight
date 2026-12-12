@@ -19,10 +19,11 @@ import (
 
 // world is a one-Deployment cluster for rule tests.
 type world struct {
-	objs []runtime.Object
-	logs map[string]string // container -> previous log
-	pod  *corev1.Pod
-	dep  *appsv1.Deployment
+	objs   []runtime.Object
+	logs   map[string]string // container -> previous log
+	pod    *corev1.Pod
+	dep    *appsv1.Deployment
+	pressr []corev1.NodeConditionType // extra active node conditions
 }
 
 func newWorld() *world {
@@ -79,6 +80,9 @@ func (w *world) diagnose(t *testing.T) *Report {
 		OwnerReferences: []metav1.OwnerReference{{Kind: "Deployment", Name: "web"}}},
 		Spec: appsv1.ReplicaSetSpec{Replicas: &two, Template: w.dep.Spec.Template}}
 	node := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "n1"}, Status: corev1.NodeStatus{Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}}}}
+	for _, pc := range w.pressr {
+		node.Status.Conditions = append(node.Status.Conditions, corev1.NodeCondition{Type: pc, Status: corev1.ConditionTrue})
+	}
 	objs := append([]runtime.Object{w.dep, rs, w.pod, node}, w.objs...)
 	in := inspect.New(fake.NewSimpleClientset(objs...), "test", "test").WithLogs(func(_ context.Context, r inspect.LogRequest) (string, error) {
 		if r.Previous {
@@ -160,6 +164,35 @@ func TestRuleClaimPending(t *testing.T) {
 	w.objs = append(w.objs, &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "data"}, Spec: corev1.PersistentVolumeClaimSpec{StorageClassName: &sc},
 		Status: corev1.PersistentVolumeClaimStatus{Phase: corev1.ClaimPending}})
 	wantTop(t, w.diagnose(t), "storage.claim-pending", High)
+}
+
+func TestRuleClaimResizePending(t *testing.T) {
+	w := newWorld().crash("Error", 1)
+	w.dep.Spec.Template.Spec.Volumes = []corev1.Volume{{Name: "data", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "data"}}}}
+	w.objs = append(w.objs, &corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "data"},
+		Status: corev1.PersistentVolumeClaimStatus{Phase: corev1.ClaimBound,
+			Conditions: []corev1.PersistentVolumeClaimCondition{{Type: corev1.PersistentVolumeClaimFileSystemResizePending, Status: corev1.ConditionTrue}}},
+	})
+	wantTop(t, w.diagnose(t), "storage.claim-resize-pending", Low)
+}
+
+func TestRuleNodeDiskPressure(t *testing.T) {
+	w := newWorld().crash("Error", 1)
+	w.pressr = []corev1.NodeConditionType{corev1.NodeDiskPressure}
+	wantTop(t, w.diagnose(t), "node.disk-pressure", Medium)
+}
+
+func TestRuleClusterDNSDown(t *testing.T) {
+	w := newWorld().crash("Error", 1)
+	w.logs["web"] = "ERROR cannot reach payments.ns.svc: dial tcp: lookup payments.ns.svc on 10.96.0.10:53: no such host"
+	w.objs = append(w.objs,
+		&corev1.Service{ObjectMeta: metav1.ObjectMeta{Namespace: "kube-system", Name: "kube-dns"},
+			Spec: corev1.ServiceSpec{Ports: []corev1.ServicePort{{Port: 53, Protocol: "UDP"}}}},
+		&discoveryv1.EndpointSlice{ObjectMeta: metav1.ObjectMeta{Namespace: "kube-system", Name: "kube-dns-x",
+			Labels: map[string]string{discoveryv1.LabelServiceName: "kube-dns"}}},
+	)
+	wantTop(t, w.diagnose(t), "dns.cluster-down", High)
 }
 
 func TestRuleReadinessProbe(t *testing.T) {

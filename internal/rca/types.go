@@ -217,6 +217,10 @@ type Related struct {
 	Nodes      []inspect.NodeInfo `json:"nodes,omitempty"`
 	// Hosts are the endpoints the logs or env mention, looked up.
 	Hosts []HostRef `json:"hosts,omitempty"`
+	// ClusterDNS is the kube-system/kube-dns Service and its ready
+	// endpoints, collected only when the workload's logs show name
+	// resolution failures.
+	ClusterDNS *ServiceRef `json:"clusterDNS,omitempty"`
 }
 
 // ServiceRef is a Service and how many endpoints are ready.
@@ -256,6 +260,9 @@ type ClaimRef struct {
 	Phase        string `json:"phase"`
 	StorageClass string `json:"storageClass,omitempty"`
 	Volume       string `json:"volume,omitempty"`
+	// Conditions are the claim's active status conditions, such as
+	// Resizing or FileSystemResizePending after a volume expansion.
+	Conditions []string `json:"conditions,omitempty"`
 }
 
 // HostRef is a host name found in the logs or env, resolved against the
