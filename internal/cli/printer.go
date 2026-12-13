@@ -8,7 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 type printer struct {

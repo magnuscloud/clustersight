@@ -17,7 +17,7 @@ import (
 // Every finding says what is wrong in words (exit code, image, scheduling
 // reason, memory limit, ...) and carries the object's recent Warning
 // events as evidence, so the cause is visible without a second command.
-// Anything Kurix may not read (RBAC) is listed in Unreadable and the rest
+// Anything ClusterSight may not read (RBAC) is listed in Unreadable and the rest
 // of the assessment still runs.
 func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 	h := &ClusterHealth{
@@ -73,7 +73,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 	}
 	if len(h.Unreadable) > 0 {
 		h.add(Finding{Severity: StatusUnknown, Kind: "Permissions", Reason: "Forbidden",
-			Message: "Kurix may not read " + strings.Join(h.Unreadable, ", ") + " with these credentials, so they are not assessed; grant get/list/watch on them (for example the built-in view ClusterRole plus nodes) for a full assessment"})
+			Message: "ClusterSight may not read " + strings.Join(h.Unreadable, ", ") + " with these credentials, so they are not assessed; grant get/list/watch on them (for example the built-in view ClusterRole plus nodes) for a full assessment"})
 	}
 	h.WarningEvents = len(warnings)
 	ev := indexEvents(warnings)

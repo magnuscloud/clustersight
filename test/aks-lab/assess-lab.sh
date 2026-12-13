@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the Phase 3 assessment fixtures and wait for them.
 # Usage: test/aks-lab/assess-lab.sh   (current kubectl context; test clusters only)
-# Then: kurix assess   (and kurix assess --include-system to see the platform)
+# Then: clustersight assess   (and clustersight assess --include-system to see the platform)
 # Expected: NET-01 web-typo, NET-03 web-metrics, NET-05 web-public,
 #   NET-08/09/11/12/14 Ingress shop, NET-15 assess-lab, NET-16 allow-frontend,
 #   NET-17 billing, SEC-01/04/05 debug-tools, SEC-02/03 node-agent,
@@ -25,4 +25,4 @@ metadata: { name: pods, namespace: assess-locked }
 spec: { hard: { pods: "1" } }
 Q
 sleep 5
-echo "Ready. Run: kurix assess"
+echo "Ready. Run: clustersight assess"

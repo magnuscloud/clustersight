@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/kube"
-	"github.com/magnuscloud/kurix/internal/onboard"
+	"github.com/magnuscloud/clustersight/internal/kube"
+	"github.com/magnuscloud/clustersight/internal/onboard"
 )
 
 // emptyCluster answers like an API server with nothing in it.
@@ -41,7 +41,7 @@ func TestFleetScansEveryContextInTheBackground(t *testing.T) {
 	user := filepath.Join(dir, "config")
 	writeKubeconfig(t, user, map[string]string{"dev": a.URL, "gone": down.URL}, "dev")
 	t.Setenv("KUBECONFIG", user)
-	paths := onboard.PathsIn(filepath.Join(dir, "kurix"))
+	paths := onboard.PathsIn(filepath.Join(dir, "clustersight"))
 	if err := os.MkdirAll(paths.Home, 0o700); err != nil {
 		t.Fatal(err)
 	}

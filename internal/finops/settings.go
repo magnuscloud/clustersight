@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/magnuscloud/clustersight/internal/apphome"
 )
 
 // Settings are the person's per-cluster pricing choices.
@@ -16,7 +18,7 @@ type Settings struct {
 	// when no live Spot price is known. 0 uses the default for the provider.
 	SpotDiscountPercent float64 `json:"spotDiscountPercent"`
 	// PriceOverrides sets a list price per hour for an instance type, for
-	// regions or SKUs Kurix has no price for.
+	// regions or SKUs ClusterSight has no price for.
 	PriceOverrides map[string]float64 `json:"priceOverrides,omitempty"`
 }
 
@@ -47,20 +49,16 @@ type Config struct {
 	mu   sync.Mutex
 }
 
-// DefaultConfig is $KURIX_HOME/finops.json (default ~/.kurix).
+// DefaultConfig is $CLUSTERSIGHT_HOME/finops.json (default ~/.clustersight).
 func DefaultConfig() *Config {
-	home := os.Getenv("KURIX_HOME")
-	if home == "" {
-		h, err := os.UserHomeDir()
-		if err != nil {
-			return &Config{}
-		}
-		home = filepath.Join(h, ".kurix")
+	home, err := apphome.Dir()
+	if err != nil {
+		return &Config{}
 	}
 	return &Config{Path: filepath.Join(home, "finops.json")}
 }
 
-// ConfigIn returns the config under a Kurix home directory.
+// ConfigIn returns the config under a ClusterSight home directory.
 func ConfigIn(home string) *Config { return &Config{Path: filepath.Join(home, "finops.json")} }
 
 func (c *Config) load() map[string]Settings {

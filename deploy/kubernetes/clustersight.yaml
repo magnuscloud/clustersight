@@ -1,25 +1,25 @@
-# Kurix in-cluster deployment.
+# ClusterSight in-cluster deployment.
 #
-# The ClusterRole grants only get/list/watch on the resources Kurix reads.
+# The ClusterRole grants only get/list/watch on the resources ClusterSight reads.
 # It intentionally contains no write verbs: future remediation features will
 # ship a separate, opt-in role together with an approval workflow.
 #
-# Access the UI with:  kubectl -n kurix port-forward svc/kurix 8080:80
+# Access the UI with:  kubectl -n clustersight port-forward svc/clustersight 8080:80
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: kurix
+  name: clustersight
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: kurix
-  namespace: kurix
+  name: clustersight
+  namespace: clustersight
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: kurix-readonly
+  name: clustersight-readonly
 rules:
   - apiGroups: [""]
     resources: ["nodes", "pods", "events", "namespaces", "services", "configmaps", "persistentvolumeclaims",
@@ -53,37 +53,37 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: kurix-readonly
+  name: clustersight-readonly
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: kurix-readonly
+  name: clustersight-readonly
 subjects:
   - kind: ServiceAccount
-    name: kurix
-    namespace: kurix
+    name: clustersight
+    namespace: clustersight
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: kurix
-  namespace: kurix
-  labels: { app.kubernetes.io/name: kurix }
+  name: clustersight
+  namespace: clustersight
+  labels: { app.kubernetes.io/name: clustersight }
 spec:
   replicas: 1
   selector:
-    matchLabels: { app.kubernetes.io/name: kurix }
+    matchLabels: { app.kubernetes.io/name: clustersight }
   template:
     metadata:
-      labels: { app.kubernetes.io/name: kurix }
+      labels: { app.kubernetes.io/name: clustersight }
     spec:
-      serviceAccountName: kurix
+      serviceAccountName: clustersight
       securityContext:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: kurix
-          image: kurix:latest # replace with your registry image
+        - name: clustersight
+          image: clustersight:latest # replace with your registry image
           args: ["serve", "--addr", "0.0.0.0:8080"]
           ports:
             - { name: http, containerPort: 8080 }
@@ -102,9 +102,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: kurix
-  namespace: kurix
+  name: clustersight
+  namespace: clustersight
 spec:
-  selector: { app.kubernetes.io/name: kurix }
+  selector: { app.kubernetes.io/name: clustersight }
   ports:
     - { name: http, port: 80, targetPort: http }

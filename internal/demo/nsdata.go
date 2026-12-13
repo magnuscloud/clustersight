@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // nsObjects adds what the namespace tabs show beyond the sample workloads:

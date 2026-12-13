@@ -658,7 +658,7 @@ export function FinOpsOpportunities() {
   return (
     <FinOpsPage
       title="Savings opportunities"
-      subtitle="Ranked by priority: how much each could save against how risky and certain it is. Every one shows the evidence behind it. Kurix only recommends; nothing is applied."
+      subtitle="Ranked by priority: how much each could save against how risky and certain it is. Every one shows the evidence behind it. ClusterSight only recommends; nothing is applied."
       state={state}
       actions={
         <>
@@ -799,7 +799,7 @@ export function FinOpsPricing() {
                 <label className="field">
                   <span>Hourly price overrides</span>
                   <input type="text" value={overrides} placeholder="m5.xlarge=0.15, Standard_D4as_v4=0.17" onChange={(e) => setOverrides(e.target.value)} />
-                  <small className="muted">For instance types or regions Kurix has no price for. List price per hour in USD.</small>
+                  <small className="muted">For instance types or regions ClusterSight has no price for. List price per hour in USD.</small>
                 </label>
                 <div className="row">
                   <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>
@@ -807,7 +807,7 @@ export function FinOpsPricing() {
                   </button>
                   {msg && <span className={msg.ok ? "small ok-text" : "small err-text"}>{msg.text}</span>}
                 </div>
-                <p className="muted small">Saved in a small file on this machine (finops.json in the Kurix home folder). Nothing is written to the cluster.</p>
+                <p className="muted small">Saved in a small file on this machine (finops.json in the ClusterSight home folder). Nothing is written to the cluster.</p>
               </div>
             </div>
             <div className="card">

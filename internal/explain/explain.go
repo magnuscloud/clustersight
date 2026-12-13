@@ -1,7 +1,7 @@
 // Package explain is the extension point for "Explain this": an optional
 // AI summary of a root-cause report.
 //
-// Kurix's diagnosis never depends on it. The rule engine finds the causes;
+// ClusterSight's diagnosis never depends on it. The rule engine finds the causes;
 // a Provider may only restate them in plain language, and it receives
 // nothing but the report's own evidence bundle, so it cannot introduce a
 // cause the evidence does not support. No provider is bundled: the button
@@ -14,7 +14,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/magnuscloud/kurix/internal/rca"
+	"github.com/magnuscloud/clustersight/internal/rca"
 )
 
 // Provider turns a report into a short explanation.

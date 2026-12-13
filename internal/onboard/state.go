@@ -1,13 +1,13 @@
-// Package onboard connects Kurix to Amazon EKS clusters through AWS IAM
+// Package onboard connects ClusterSight to Amazon EKS clusters through AWS IAM
 // Identity Center (SSO): sign in once, list the AWS accounts and roles the
 // user can use, discover the EKS clusters (and bastion hosts for private
 // clusters) across those accounts and regions, then write kubeconfig
-// contexts so Kurix (and kubectl) can connect.
+// contexts so ClusterSight (and kubectl) can connect.
 //
 // Every AWS call made here is read-only (list and describe calls, plus SSO
 // role credentials). Nothing here writes to a cluster.
 //
-// Files (all under the Kurix home, ~/.kurix by default, never in the repo):
+// Files (all under the ClusterSight home, ~/.clustersight by default, never in the repo):
 //
 //	aws/config       generated AWS CLI config: one sso-session and one profile per account/role
 //	aws/setup.json   start URL, chosen roles, discovered accounts and clusters (no secrets)
@@ -15,7 +15,7 @@
 //
 // The SSO access token is cached where the AWS CLI caches it
 // (~/.aws/sso/cache/<sha1 of the session name>.json), so one sign-in serves
-// Kurix, `aws eks get-token` and `aws ssm start-session`. The user's own
+// ClusterSight, `aws eks get-token` and `aws ssm start-session`. The user's own
 // ~/.aws/config and ~/.kube/config are never read or changed.
 package onboard
 
@@ -26,32 +26,28 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/magnuscloud/clustersight/internal/apphome"
 )
 
-// SessionName names the AWS CLI sso-session Kurix uses, so its cached token
+// SessionName names the AWS CLI sso-session ClusterSight uses, so its cached token
 // stays separate from any session the user set up themselves.
-const SessionName = "kurix"
+const SessionName = "clustersight"
 
-// Paths are the files Kurix keeps for onboarding.
+// Paths are the files ClusterSight keeps for onboarding.
 type Paths struct {
-	Home      string // ~/.kurix
-	AWSConfig string // ~/.kurix/aws/config
+	Home      string // ~/.clustersight
+	AWSConfig string // ~/.clustersight/aws/config
 	// AWSCredentials holds pasted STS keys (0600, never in the repo).
-	AWSCredentials string // ~/.kurix/aws/credentials
-	State          string // ~/.kurix/aws/setup.json
-	Kubeconfig     string // ~/.kurix/kubeconfig
+	AWSCredentials string // ~/.clustersight/aws/credentials
+	State          string // ~/.clustersight/aws/setup.json
+	Kubeconfig     string // ~/.clustersight/kubeconfig
 }
 
-// DefaultHome is $KURIX_HOME, or ~/.kurix.
+// DefaultHome is $CLUSTERSIGHT_HOME, or ~/.clustersight (or the old
+// ~/.kurix folder when that is the one that exists; see apphome).
 func DefaultHome() (string, error) {
-	if h := os.Getenv("KURIX_HOME"); h != "" {
-		return h, nil
-	}
-	u, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("finding your home folder: %w", err)
-	}
-	return filepath.Join(u, ".kurix"), nil
+	return apphome.Dir()
 }
 
 // PathsIn returns the onboarding paths under home.
@@ -65,13 +61,16 @@ func PathsIn(home string) Paths {
 	}
 }
 
-// DefaultPaths returns the paths under DefaultHome.
+// DefaultPaths returns the paths under DefaultHome. The first call also
+// renames Kurix-era names in those files (see UpgradeLegacy).
 func DefaultPaths() (Paths, error) {
 	h, err := DefaultHome()
 	if err != nil {
 		return Paths{}, err
 	}
-	return PathsIn(h), nil
+	p := PathsIn(h)
+	upgradeLegacyOnce(p)
+	return p, nil
 }
 
 // SSOConfig is the organisation's IAM Identity Center portal.
@@ -91,7 +90,7 @@ type Account struct {
 	Role string `json:"role,omitempty"`
 	// Skip leaves the account out of discovery.
 	Skip bool `json:"skip,omitempty"`
-	// Auth is how Kurix signs in to the account: "" for SSO, or AuthSTS
+	// Auth is how ClusterSight signs in to the account: "" for SSO, or AuthSTS
 	// for pasted credentials (then Identity and Expires describe them).
 	Auth     string     `json:"auth,omitempty"`
 	Identity string     `json:"identity,omitempty"`
@@ -104,7 +103,7 @@ const AuthSTS = "sts"
 // UsesSSO reports whether the account needs the SSO sign-in.
 func (a Account) UsesSSO() bool { return a.Auth != AuthSTS }
 
-// Access says how Kurix reaches a cluster's API server.
+// Access says how ClusterSight reaches a cluster's API server.
 const (
 	AccessDirect      = "direct"      // the endpoint is reachable from this machine
 	AccessSSM         = "ssm"         // SSM port forward through a bastion host
@@ -153,7 +152,7 @@ type Cluster struct {
 	// or the role may not list access entries).
 	AccessEntry string    `json:"accessEntry,omitempty"`
 	Bastions    []Bastion `json:"bastions,omitempty"`
-	// Recommended is the access Kurix suggests from what it found.
+	// Recommended is the access ClusterSight suggests from what it found.
 	Recommended string   `json:"recommended"`
 	Notes       []string `json:"notes,omitempty"`
 

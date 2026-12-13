@@ -82,8 +82,8 @@ export function useApi<T>(
 
   // Asked to refresh while saved data is on screen, until live data arrives.
   useEffect(() => {
-    window.addEventListener("kurix:refresh", reload);
-    return () => window.removeEventListener("kurix:refresh", reload);
+    window.addEventListener("clustersight:refresh", reload);
+    return () => window.removeEventListener("clustersight:refresh", reload);
   }, [reload]);
 
   // Automatic refreshes are at most once a minute (a page's Refresh button

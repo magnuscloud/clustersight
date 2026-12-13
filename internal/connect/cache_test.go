@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/assess"
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/assess"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"

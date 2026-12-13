@@ -213,7 +213,7 @@ function NoPrometheus({ reason, target, fallbackNamespace }: { reason?: string; 
       <h3>No history charts for this cluster</h3>
       <p className="small">{reason ?? "Prometheus was not found."}</p>
       <p className="muted small">
-        Kurix looks for a Prometheus service (kube-prometheus-stack, prometheus-server and similar) and reads it through the Kubernetes API. If yours has an unusual name, choose it under{" "}
+        ClusterSight looks for a Prometheus service (kube-prometheus-stack, prometheus-server and similar) and reads it through the Kubernetes API. If yours has an unusual name, choose it under{" "}
         <Link to="/clusters">Clusters → Configure</Link>.
       </p>
       {ns && <Current namespace={ns} pod={target.scope === "pod" ? target.name : undefined} />}

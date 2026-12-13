@@ -68,14 +68,14 @@ func (d *Doc) PDF() ([]byte, error) {
 	pdf.SetMargins(15, 15, 15)
 	pdf.SetAutoPageBreak(true, 15)
 	pdf.SetTitle(d.Title, true)
-	pdf.SetCreator("Kurix", true)
+	pdf.SetCreator("ClusterSight", true)
 	tr := pdf.UnicodeTranslatorFromDescriptor("")
 	t := func(s string) string { return tr(pdfText.Replace(s)) }
 	pdf.SetFooterFunc(func() {
 		pdf.SetY(-10)
 		pdf.SetFont("Helvetica", "", 7)
 		pdf.SetTextColor(130, 130, 130)
-		pdf.CellFormat(0, 4, t(fmt.Sprintf("Kurix · Intelligent Kubernetes Operations · page %d", pdf.PageNo())), "", 0, "C", false, 0, "")
+		pdf.CellFormat(0, 4, t(fmt.Sprintf("ClusterSight · Intelligent Kubernetes Operations · page %d", pdf.PageNo())), "", 0, "C", false, 0, "")
 	})
 	pdf.AddPage()
 	width, _ := pdf.GetPageSize()

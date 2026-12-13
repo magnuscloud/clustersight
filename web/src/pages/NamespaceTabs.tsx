@@ -25,7 +25,7 @@ function Loaded<T>({
 
 function Unreadable({ list }: { list?: string[] }) {
   if (!list?.length) return null;
-  return <div className="alert">Kurix may not read {list.join(", ")} with these credentials.</div>;
+  return <div className="alert">ClusterSight may not read {list.join(", ")} with these credentials.</div>;
 }
 
 function pods(names: string[], ns: string) {
@@ -89,7 +89,7 @@ export function ConfigTab({ ns }: { ns: string }) {
           </div>
           <div className="card">
             <h2>Secrets ({d.secrets.length})</h2>
-            <p className="muted small">Names, keys and sizes only. Kurix never shows secret values.</p>
+            <p className="muted small">Names, keys and sizes only. ClusterSight never shows secret values.</p>
             <ItemTable items={d.secrets} type="secrets" ns={ns} secret />
           </div>
         </>

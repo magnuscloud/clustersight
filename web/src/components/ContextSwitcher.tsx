@@ -3,7 +3,7 @@ import { prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
 import { useApi } from "../lib/useApi";
 
-/** Topbar picker for the kubeconfig context Kurix is connected to. */
+/** Topbar picker for the kubeconfig context ClusterSight is connected to. */
 export function ContextSwitcher({ active }: { active?: string }) {
   const { data } = useApi((s) => setup.contexts(s), [active], 60_000);
   const [busy, setBusy] = useState<string>();

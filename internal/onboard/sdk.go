@@ -53,7 +53,7 @@ type Factory interface {
 // Configs are built by hand rather than with config.LoadDefaultConfig, so
 // the user's ~/.aws files, AWS_PROFILE and any access keys in the
 // environment are never picked up: every call uses the SSO role chosen in
-// Kurix. HTTPS_PROXY is still honoured.
+// ClusterSight. HTTPS_PROXY is still honoured.
 type SDK struct{}
 
 func baseConfig(region string) aws.Config {
@@ -103,7 +103,7 @@ func (r roleCredentials) Retrieve(ctx context.Context) (aws.Credentials, error) 
 		AccessKeyID:     aws.ToString(c.AccessKeyId),
 		SecretAccessKey: aws.ToString(c.SecretAccessKey),
 		SessionToken:    aws.ToString(c.SessionToken),
-		Source:          "KurixSSO",
+		Source:          "ClusterSightSSO",
 		CanExpire:       true,
 		Expires:         time.UnixMilli(c.Expiration),
 	}, nil

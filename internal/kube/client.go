@@ -1,6 +1,6 @@
-// Package kube builds Kubernetes API clients for Kurix.
+// Package kube builds Kubernetes API clients for ClusterSight.
 //
-// Kurix works with any conformant cluster (EKS, AKS, GKE, on-prem). It
+// ClusterSight works with any conformant cluster (EKS, AKS, GKE, on-prem). It
 // authenticates with whatever the kubeconfig or in-cluster service account
 // provides, so access is always bounded by the caller's Kubernetes RBAC.
 package kube
@@ -16,9 +16,9 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
-	"github.com/magnuscloud/kurix/internal/explore"
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/metrics"
+	"github.com/magnuscloud/clustersight/internal/explore"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/metrics"
 )
 
 // Options selects which cluster to talk to.
@@ -28,8 +28,8 @@ type Options struct {
 	Kubeconfig string
 	// Context overrides the kubeconfig's current-context.
 	Context string
-	// Extra kubeconfig files merged after the default ones (Kurix's own
-	// ~/.kurix/kubeconfig, written by `kurix aws configure`). Ignored when
+	// Extra kubeconfig files merged after the default ones (ClusterSight's own
+	// ~/.clustersight/kubeconfig, written by `clustersight aws configure`). Ignored when
 	// Kubeconfig is set.
 	Extra []string
 }
@@ -52,8 +52,8 @@ func New(opts Options) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.UserAgent = "kurix"
-	// Conservative client-side rate limits: Kurix is read-heavy and must
+	cfg.UserAgent = "clustersight"
+	// Conservative client-side rate limits: ClusterSight is read-heavy and must
 	// never put pressure on the API server it is diagnosing.
 	cfg.QPS = 20
 	cfg.Burst = 40
@@ -88,7 +88,7 @@ func loader(opts Options) clientcmd.ClientConfig {
 	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides)
 }
 
-// Context is a kubeconfig context Kurix can switch to.
+// Context is a kubeconfig context ClusterSight can switch to.
 type Context struct {
 	Name      string `json:"name"`
 	Cluster   string `json:"cluster"`
@@ -146,10 +146,10 @@ func restConfig(opts Options) (*rest.Config, string, error) {
 	return nil, "", fmt.Errorf("loading kubeconfig: %w", err)
 }
 
-// ErrNoKubeconfig means no kubeconfig was found and Kurix is not running
+// ErrNoKubeconfig means no kubeconfig was found and ClusterSight is not running
 // inside a cluster, so there is nothing to connect to.
 var ErrNoKubeconfig = errors.New("no Kubernetes cluster configured: no kubeconfig found " +
-	"(connect your EKS clusters with Connect AWS in the UI or `kurix aws login`, set KUBECONFIG, " +
+	"(connect your EKS clusters with Connect AWS in the UI or `clustersight aws login`, set KUBECONFIG, " +
 	"pass --kubeconfig or --context, or use --demo for the sample cluster)")
 
 // isLoopback reports whether the API server address is this machine, as it

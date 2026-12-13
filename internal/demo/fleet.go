@@ -29,8 +29,8 @@ type Member struct {
 func Fleet() []Member {
 	now := time.Now()
 	return []Member{
-		{Context: "kurix-demo-staging", Account: "demo-staging (111111111111)", Region: "us-east-1", Clientset: fakeCluster("v1.31.2-demo", stagingObjects(now))},
-		{Context: "kurix-demo-prod-eu", Account: "demo-prod (222222222222)", Region: "eu-west-1", Clientset: fakeCluster("v1.30.6-demo", prodObjects(now))},
+		{Context: "clustersight-demo-staging", Account: "demo-staging (111111111111)", Region: "us-east-1", Clientset: fakeCluster("v1.31.2-demo", stagingObjects(now))},
+		{Context: "clustersight-demo-prod-eu", Account: "demo-prod (222222222222)", Region: "eu-west-1", Clientset: fakeCluster("v1.30.6-demo", prodObjects(now))},
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Tool is a local command Kurix needs for AWS access.
+// Tool is a local command ClusterSight needs for AWS access.
 type Tool struct {
 	Name    string `json:"name"`
 	Path    string `json:"path,omitempty"`
@@ -61,7 +61,7 @@ var awsVersionRE = regexp.MustCompile(`aws-cli/(\d+)\.(\S+)`)
 
 // CheckTools reports the AWS CLI v2 and the Session Manager plugin.
 func CheckTools(ctx context.Context) []Tool {
-	aws := Tool{Name: "AWS CLI v2", Need: "EKS tokens for kubectl and Kurix, and SSM tunnels"}
+	aws := Tool{Name: "AWS CLI v2", Need: "EKS tokens for kubectl and ClusterSight, and SSM tunnels"}
 	if p := LookTool("aws"); p != "" {
 		aws.Path = p
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)

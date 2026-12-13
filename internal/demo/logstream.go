@@ -8,8 +8,8 @@ import (
 
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/kurix/internal/explore"
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/explore"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // LogStream streams the demo cluster's container logs: the canned log, then,

@@ -161,7 +161,7 @@ func (r *run) unused() {
 			},
 			Action:  "Check whether the data is still needed, snapshot or back it up if so, then delete the claim. Deleting a PVC can delete its volume, depending on the reclaim policy.",
 			Command: fmt.Sprintf("kubectl get pvc %s -n %s -o yaml", v.Name, v.Namespace),
-			Caveats: []string{"A StatefulSet scaled to zero or a job that runs rarely may own this volume. Kurix only sees pods that exist now."},
+			Caveats: []string{"A StatefulSet scaled to zero or a job that runs rarely may own this volume. ClusterSight only sees pods that exist now."},
 		})
 	}
 	for _, l := range r.rep.LoadBalancers {
@@ -214,7 +214,7 @@ func (r *run) workloadOpps() {
 				},
 				Action:  "Confirm the workload is unused (no traffic, no consumers), then scale it to zero or remove it. An event-driven service or a rarely used admin tool can look the same.",
 				Command: fmt.Sprintf("kubectl scale %s/%s -n %s --replicas=0", strings.ToLower(w.Kind), w.Name, w.Namespace),
-				Caveats: []string{"Kurix cannot see network traffic, only CPU and memory."},
+				Caveats: []string{"ClusterSight cannot see network traffic, only CPU and memory."},
 			})
 			continue
 		}
@@ -360,7 +360,7 @@ func (r *run) consolidate(group string, ns []*nodeRec) {
 			action = fmt.Sprintf("NodePool %s already allows consolidation (%s), yet its pods would fit on fewer nodes. Something is keeping the nodes: check PodDisruptionBudgets, karpenter.sh/do-not-disrupt annotations, topology spread or anti-affinity, and whether consolidateAfter (%s) is long. Right-sizing requests lets Karpenter pack tighter.", group, dashIf(k.Policy), dashIf(k.ConsolidateAfter))
 			extra = append(extra, fmt.Sprintf("NodePool %s: consolidation policy %s, consolidateAfter %s%s.", group, dashIf(k.Policy), dashIf(k.ConsolidateAfter), budgetText(k)))
 		default:
-			action = fmt.Sprintf("Karpenter sizes NodePool %s itself, so there is no node count to lower. Check its spec.disruption settings (consolidationPolicy WhenEmptyOrUnderutilized, budgets) and what blocks removal: PodDisruptionBudgets, karpenter.sh/do-not-disrupt, topology spread. Kurix could not read the NodePool object.", group)
+			action = fmt.Sprintf("Karpenter sizes NodePool %s itself, so there is no node count to lower. Check its spec.disruption settings (consolidationPolicy WhenEmptyOrUnderutilized, budgets) and what blocks removal: PodDisruptionBudgets, karpenter.sh/do-not-disrupt, topology spread. ClusterSight could not read the NodePool object.", group)
 		}
 	}
 	r.add(Opportunity{
@@ -376,7 +376,7 @@ func (r *run) consolidate(group string, ns []*nodeRec) {
 		Action:  action,
 		Command: command,
 		Caveats: []string{
-			"Kurix does not check PodDisruptionBudgets, topology spread, affinity, taints or local storage when it counts nodes.",
+			"ClusterSight does not check PodDisruptionBudgets, topology spread, affinity, taints or local storage when it counts nodes.",
 			"Effective requests are max(request, average usage).",
 		},
 	})
@@ -482,7 +482,7 @@ func (r *run) spot(group string, ns []*nodeRec) {
 		Evidence: ev,
 		Action:   action,
 		Command:  command,
-		Caveats:  []string{"Spot nodes can be reclaimed with two minutes' notice (AWS) or less (Azure). Workloads need graceful shutdown and PodDisruptionBudgets.", "Kurix does not check replica spread, so two replicas may sit on the same node."},
+		Caveats:  []string{"Spot nodes can be reclaimed with two minutes' notice (AWS) or less (Azure). Workloads need graceful shutdown and PodDisruptionBudgets.", "ClusterSight does not check replica spread, so two replicas may sit on the same node."},
 	})
 }
 
@@ -528,7 +528,7 @@ func (r *run) graviton(group string, ns []*nodeRec) {
 		Message: fmt.Sprintf("%d x86 node(s) in %s (%s) have a cheaper Graviton equivalent (%s), saving roughly %s a month.", count, group, from, to, money(save)),
 		Evidence: []string{
 			fmt.Sprintf("List prices: %s vs %s for the same size.", from, to),
-			"Kurix cannot see whether your container images are built for arm64.",
+			"ClusterSight cannot see whether your container images are built for arm64.",
 		},
 		Action:  gravitonAction(karp, group),
 		Command: gravitonCommand(karp, group),

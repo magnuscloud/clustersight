@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/metrics"
+	"github.com/magnuscloud/clustersight/internal/metrics"
 )
 
 // Charts returns the demo cluster's history charts: believable curves made

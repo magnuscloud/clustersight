@@ -11,8 +11,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/live"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/live"
 )
 
 type stubInspector struct {

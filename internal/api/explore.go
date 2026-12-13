@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/explore"
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/explore"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // currentInspector is how the explorer and the log stream reach the cluster:

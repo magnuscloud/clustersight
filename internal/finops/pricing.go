@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/magnuscloud/clustersight/internal/apphome"
 )
 
 // Price is what one instance type costs per hour.
@@ -51,14 +53,9 @@ type cachedPrice struct {
 
 const priceTTL = 24 * time.Hour
 
-// DefaultPriceBook caches under $KURIX_HOME.
+// DefaultPriceBook caches under $CLUSTERSIGHT_HOME.
 func DefaultPriceBook() *PriceBook {
-	home := os.Getenv("KURIX_HOME")
-	if home == "" {
-		if h, err := os.UserHomeDir(); err == nil {
-			home = filepath.Join(h, ".kurix")
-		}
-	}
+	home, _ := apphome.Dir()
 	pb := &PriceBook{HTTP: &http.Client{Timeout: 8 * time.Second}}
 	if home != "" {
 		pb.CachePath = filepath.Join(home, "finops-prices.json")
@@ -198,7 +195,7 @@ func (pb *PriceBook) Lookup(ctx context.Context, provider, region, typ string, v
 			return p
 		}
 	}
-	// The last live price Kurix saw beats the built-in table, however old.
+	// The last live price ClusterSight saw beats the built-in table, however old.
 	if p, ok := pb.lastKnown(provider, region, typ); ok {
 		return p
 	}
@@ -316,7 +313,7 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 // ---- AWS Price List and Spot price history ------------------------------------
 
-// AWSPriceSource reads live AWS prices (read-only). Kurix's onboarding
+// AWSPriceSource reads live AWS prices (read-only). ClusterSight's onboarding
 // package implements it with the person's existing AWS sign-in.
 type AWSPriceSource interface {
 	OnDemandHourly(ctx context.Context, region, instanceType string) (float64, error)

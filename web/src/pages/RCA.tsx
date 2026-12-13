@@ -105,7 +105,7 @@ function Report({
       <div className="grid-2">
         {r.checked.length > 0 && (
           <div className="card rca-card">
-            <h2>What Kurix checked</h2>
+            <h2>What ClusterSight checked</h2>
             <ul className="checked">
               {r.checked.map((c) => (
                 <li key={c}>{c}</li>
@@ -193,7 +193,7 @@ function CauseCard({ c, n }: { c: Cause; n: number }) {
         <>
           <h3>
             Suggested fixes{" "}
-            <span className="muted small">not applied; Kurix is read-only</span>
+            <span className="muted small">not applied; ClusterSight is read-only</span>
           </h3>
           <ol className="fixes">
             {c.fixes.map((f, i) => (
@@ -259,7 +259,7 @@ function Unexplained({ r }: { r: RCAReport }) {
     <div className="card rca-card">
       <h2>Unexplained signals</h2>
       <p className="muted">
-        No rule matched, so Kurix reports the cause as unknown instead of
+        No rule matched, so ClusterSight reports the cause as unknown instead of
         guessing. These are the error lines and warnings it found.
       </p>
       {lines.length === 0 && warnings.length === 0 && (

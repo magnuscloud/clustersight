@@ -60,7 +60,7 @@ export function Setup() {
           <p className="muted">
             Sign in once with AWS SSO (or paste temporary credentials), find the
             accounts and regions that have EKS clusters, discover the clusters
-            and their bastion hosts, and let Kurix configure access. Every AWS
+            and their bastion hosts, and let ClusterSight configure access. Every AWS
             call is read-only, and nothing is changed in any cluster.
           </p>
         </div>
@@ -98,7 +98,7 @@ export function Setup() {
             />
           )}
           <p className="muted small files">
-            Kurix keeps its files in <code>{st.paths.kubeconfig}</code> and{" "}
+            ClusterSight keeps its files in <code>{st.paths.kubeconfig}</code> and{" "}
             <code>{st.paths.awsConfig}</code>. The SSO token is cached by the
             AWS CLI in <code>{st.paths.tokenCache}</code>, and pasted
             credentials are kept in <code>{st.paths.credentials}</code>,
@@ -111,7 +111,7 @@ export function Setup() {
   );
 }
 
-/** How long before a sign-in runs out Kurix starts to warn. */
+/** How long before a sign-in runs out ClusterSight starts to warn. */
 const WARN_MS = 15 * 60_000;
 
 function usableSignIn(st: SetupStatus): boolean {
@@ -132,7 +132,7 @@ function expiringSoon(iso?: string): boolean {
   return left > 0 && left < WARN_MS;
 }
 
-/** The SSO sign-in runs out soon and Kurix cannot renew it by itself. */
+/** The SSO sign-in runs out soon and ClusterSight cannot renew it by itself. */
 function ssoExpiringSoon(st: SetupStatus): boolean {
   return st.ssoState === "valid" && !st.renews && expiringSoon(st.expiresAt);
 }
@@ -380,7 +380,7 @@ function STSSignIn({
       <p className="muted small">
         Copy the PowerShell, bash or cmd lines (or the credentials-file block)
         from your AWS access portal's “Access keys” page, or the JSON from{" "}
-        <code>aws sts get-session-token</code>. Kurix checks them with{" "}
+        <code>aws sts get-session-token</code>. ClusterSight checks them with{" "}
         <code>sts:GetCallerIdentity</code> and stores them only on this machine.
         Paste fresh ones when they expire.
       </p>
@@ -455,7 +455,7 @@ function SSOSignIn({
         <div className="expired-box" role="alert">
           <div className="row">
             <p>
-              <strong>Your AWS sign-in has expired.</strong> Kurix was signed in
+              <strong>Your AWS sign-in has expired.</strong> ClusterSight was signed in
               to <strong>{st.sso.startUrl}</strong> ({st.sso.region})
               {st.expiresAt && (
                 <> until {new Date(st.expiresAt).toLocaleString()}</>
@@ -529,7 +529,7 @@ function SSOSignIn({
         <div className="warn-box" role="status">
           <span>
             Your AWS sign-in expires in {minutesLeft(st.expiresAt)} min, and
-            Kurix cannot renew it. Sign in again now to keep working without
+            ClusterSight cannot renew it. Sign in again now to keep working without
             interruption.
           </span>
           <button
@@ -566,12 +566,12 @@ function SSOSignIn({
           <label className="field">
             <span>Identity Center region</span>
             <input
-              list="kurix-regions"
+              list="clustersight-regions"
               value={region}
               placeholder="eu-west-1"
               onChange={(e) => setRegion(e.target.value)}
             />
-            <datalist id="kurix-regions">
+            <datalist id="clustersight-regions">
               {COMMON_REGIONS.map((r) => (
                 <option key={r} value={r} />
               ))}
@@ -772,7 +772,7 @@ function AccountsStep({
       {stale ? (
         <p className="muted">
           Sign in again (step 1) to list your accounts again or start a new
-          scan. The list below is what Kurix saw last time.
+          scan. The list below is what ClusterSight saw last time.
         </p>
       ) : (
         <ErrorLine error={accounts.error} />
@@ -782,7 +782,7 @@ function AccountsStep({
           <div className="form-row">
             <p className="grow">
               You can use <strong>{list.length}</strong> AWS account
-              {list.length === 1 ? "" : "s"}. Kurix scans each chosen account
+              {list.length === 1 ? "" : "s"}. ClusterSight scans each chosen account
               with the role you pick; a read-only role is enough.
             </p>
             <label className="field">

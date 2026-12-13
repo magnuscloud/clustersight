@@ -287,12 +287,12 @@ func TestDeviceLoginCachesTokenInAWSCLIFormat(t *testing.T) {
 }
 
 func TestTokenCachePathMatchesAWSCLI(t *testing.T) {
-	p, err := TokenCachePath("kurix")
+	p, err := TokenCachePath("clustersight")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// sha1("kurix"), as the AWS CLI names sso-session cache files.
-	if filepath.Base(p) != "3971740c7fd8469ad97e2cd8107dd0fa8401b3b3.json" || !strings.HasSuffix(filepath.Dir(p), filepath.Join(".aws", "sso", "cache")) {
+	// sha1("clustersight"), as the AWS CLI names sso-session cache files.
+	if filepath.Base(p) != "a1bd9e62d6da877a8f1c10c57f3f8b622c60a6df.json" || !strings.HasSuffix(filepath.Dir(p), filepath.Join(".aws", "sso", "cache")) {
 		t.Fatalf("path = %s", p)
 	}
 }
@@ -373,7 +373,7 @@ func TestDiscoverFindsClustersAndBastions(t *testing.T) {
 func TestRankBastionsPrefersExplicitTag(t *testing.T) {
 	all := []instance{
 		{id: "i-1", name: "prod-bastion", state: "running", vpc: "vpc-a", ssm: "Online", tags: map[string]string{"Name": "prod-bastion"}},
-		{id: "i-2", name: "tunnel", state: "running", vpc: "vpc-a", ssm: "Online", tags: map[string]string{"Name": "tunnel", "kurix:bastion": "true"}},
+		{id: "i-2", name: "tunnel", state: "running", vpc: "vpc-a", ssm: "Online", tags: map[string]string{"Name": "tunnel", "clustersight:bastion": "true"}},
 		{id: "i-3", name: "db", state: "running", vpc: "vpc-x", ssm: "Online", tags: map[string]string{"Name": "db"}},
 	}
 	got := rankBastions(all, Cluster{VpcID: "vpc-a"})
@@ -429,7 +429,7 @@ func TestConfigureWritesKubeconfigAndAWSConfig(t *testing.T) {
 	for _, e := range ex.Env {
 		env[e.Name] = e.Value
 	}
-	if env["AWS_CONFIG_FILE"] != p.AWSConfig || env["AWS_PROFILE"] != "kurix-111111111111-ReadOnlyAccess" {
+	if env["AWS_CONFIG_FILE"] != p.AWSConfig || env["AWS_PROFILE"] != "clustersight-111111111111-ReadOnlyAccess" {
 		t.Errorf("exec env = %v", env)
 	}
 	if kc.CurrentContext != "prod/eu-west-1/payments" {
@@ -437,7 +437,7 @@ func TestConfigureWritesKubeconfigAndAWSConfig(t *testing.T) {
 	}
 
 	cfg, _ := os.ReadFile(p.AWSConfig)
-	for _, want := range []string{"[sso-session kurix]", "sso_start_url = https://acme.awsapps.com/start", "[profile kurix-111111111111-ReadOnlyAccess]", "sso_account_id = 111111111111"} {
+	for _, want := range []string{"[sso-session clustersight]", "sso_start_url = https://acme.awsapps.com/start", "[profile clustersight-111111111111-ReadOnlyAccess]", "sso_account_id = 111111111111"} {
 		if !strings.Contains(string(cfg), want) {
 			t.Errorf("AWS config is missing %q:\n%s", want, cfg)
 		}
@@ -492,7 +492,7 @@ func TestTunnelArgsAndEnv(t *testing.T) {
 	if strings.Contains(joined, "leak") || strings.Contains(joined, "AWS_PROFILE=mine") {
 		t.Errorf("shell credentials leaked into the tunnel env:\n%s", joined)
 	}
-	if !strings.Contains(joined, "AWS_PROFILE=kurix-111111111111-ReadOnlyAccess") || !strings.Contains(joined, "HOME=/h") {
+	if !strings.Contains(joined, "AWS_PROFILE=clustersight-111111111111-ReadOnlyAccess") || !strings.Contains(joined, "HOME=/h") {
 		t.Errorf("env = %s", joined)
 	}
 }

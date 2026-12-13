@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/kurix/internal/demo"
-	"github.com/magnuscloud/kurix/internal/explain"
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/rca"
+	"github.com/magnuscloud/clustersight/internal/demo"
+	"github.com/magnuscloud/clustersight/internal/explain"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/rca"
 )
 
 func demoServer(opts ...Option) http.Handler {
@@ -48,7 +48,7 @@ func TestReportEndpoint(t *testing.T) {
 	h := demoServer()
 	md := do(t, h, http.MethodGet, "/api/v1/report?format=md")
 	if md.Code != http.StatusOK || !strings.HasPrefix(md.Header().Get("Content-Type"), "text/markdown") ||
-		!strings.Contains(md.Header().Get("Content-Disposition"), `filename="kurix-report-kurix-demo-`) ||
+		!strings.Contains(md.Header().Get("Content-Disposition"), `filename="clustersight-report-clustersight-demo-`) ||
 		!strings.Contains(md.Body.String(), "## Root-cause analysis") {
 		t.Fatalf("md: %d %v", md.Code, md.Header())
 	}

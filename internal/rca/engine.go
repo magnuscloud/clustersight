@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // Engine adds Diagnose to an inspector, for callers that hold one

@@ -27,7 +27,7 @@ func worse(a, b Status) Status {
 }
 
 // ClusterHealth is the top-level summary shown on the dashboard and by
-// `kurix health`.
+// `clustersight health`.
 type ClusterHealth struct {
 	Context       string            `json:"context"`
 	Server        string            `json:"server"`
@@ -42,7 +42,7 @@ type ClusterHealth struct {
 	Volumes       VolumeSummary     `json:"volumes"`
 	WarningEvents int               `json:"warningEvents"`
 	Findings      []Finding         `json:"findings"`
-	// Unreadable lists what Kurix had no permission to read (RBAC); the
+	// Unreadable lists what ClusterSight had no permission to read (RBAC); the
 	// rest of the assessment still ran.
 	Unreadable []string `json:"unreadable,omitempty"`
 }

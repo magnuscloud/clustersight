@@ -8,7 +8,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // facts is the evidence flattened for the rules.
@@ -360,7 +360,7 @@ func ruleConfigRef(f *facts) []Cause {
 		cits = append(cits, eventCitation(e))
 		says = append(says, e.Message)
 	}
-	// What Kurix found itself.
+	// What ClusterSight found itself.
 	rel := f.rep.Evidence.Related
 	var missing []string
 	for _, cm := range rel.ConfigMaps {
@@ -405,7 +405,7 @@ func ruleConfigRef(f *facts) []Cause {
 			if len(s.Missing) > 0 {
 				key = s.Missing[0]
 			}
-			c.Fixes = append(c.Fixes, Fix{Title: "Create the Secret or add the missing key", Detail: "Kurix never reads or writes Secret values; supply the value yourself.",
+			c.Fixes = append(c.Fixes, Fix{Title: "Create the Secret or add the missing key", Detail: "ClusterSight never reads or writes Secret values; supply the value yourself.",
 				Command: fmt.Sprintf("kubectl create secret generic %s -n %s --from-literal=%s=<value>  # or edit the existing Secret", s.Name, f.ns(), key)})
 		}
 	}
@@ -615,7 +615,7 @@ func ruleUnschedulable(f *facts) []Cause {
 		c.Fixes = []Fix{{Title: "Add nodes, or use larger instances / prefix delegation for more pods per node"}}
 	default:
 		c.ID, c.Confidence, c.Title = "scheduling.other", Medium, "The scheduler cannot place the pod"
-		c.Explanation = "The scheduler reported a reason Kurix has no specific rule for; it is quoted below."
+		c.Explanation = "The scheduler reported a reason ClusterSight has no specific rule for; it is quoted below."
 		c.Fixes = []Fix{{Title: "Read the scheduler's message and adjust the pod's constraints"}}
 	}
 	return []Cause{c}
@@ -884,7 +884,7 @@ func ruleDependency(f *facts) []Cause {
 			c.Title = fmt.Sprintf("Dependency %s has no ready endpoints", host.Service)
 			c.Explanation = fmt.Sprintf("The app %s %s. The Service exists but no pod behind it is ready, so the dependency itself is down.", kind, target)
 			c.Fixes = []Fix{
-				{Title: "Diagnose the dependency's own workload", Command: fmt.Sprintf("kurix rca %s/%s", svcNS, svcName)},
+				{Title: "Diagnose the dependency's own workload", Command: fmt.Sprintf("clustersight rca %s/%s", svcNS, svcName)},
 				{Title: "Check the Service's selector matches the dependency's pod labels", Command: fmt.Sprintf("kubectl get endpointslices -n %s -l kubernetes.io/service-name=%s", svcNS, svcName)},
 			}
 		case host != nil && host.Exists && g.port != "" && !f.servicePort(host.Service, g.port):

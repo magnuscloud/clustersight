@@ -12,9 +12,9 @@
 //  3. Match rules: each rule tests one hypothesis against that evidence
 //     and, when it holds, returns a cause with a confidence level and the
 //     exact log lines, events or diff entries that support it. When no
-//     rule matches, the verdict is "unknown": Kurix does not guess.
+//     rule matches, the verdict is "unknown": ClusterSight does not guess.
 //  4. Recommend: every cause carries suggested fixes. They are text only;
-//     Kurix never runs them.
+//     ClusterSight never runs them.
 //
 // Everything here is read-only (GET and LIST). Secret values are never
 // read into the report: only the names of a Secret's keys.
@@ -23,7 +23,7 @@ package rca
 import (
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // Target names the workload to diagnose.
@@ -87,7 +87,7 @@ type Report struct {
 	// Checked lists what the rule engine tested, so "unknown" is
 	// accountable.
 	Checked []string `json:"checked"`
-	// Notes are things Kurix could not collect (permissions, missing logs).
+	// Notes are things ClusterSight could not collect (permissions, missing logs).
 	Notes []string `json:"notes,omitempty"`
 }
 
@@ -112,7 +112,7 @@ type Citation struct {
 	Text string `json:"text"`
 }
 
-// Fix is a suggested remediation. Kurix never applies it; Phase 5 adds
+// Fix is a suggested remediation. ClusterSight never applies it; Phase 5 adds
 // approval-based remediation.
 type Fix struct {
 	Title  string `json:"title"`

@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kurix/internal/assess"
-	"github.com/magnuscloud/kurix/internal/finops"
-	"github.com/magnuscloud/kurix/internal/rca"
-	"github.com/magnuscloud/kurix/internal/report"
+	"github.com/magnuscloud/clustersight/internal/assess"
+	"github.com/magnuscloud/clustersight/internal/finops"
+	"github.com/magnuscloud/clustersight/internal/rca"
+	"github.com/magnuscloud/clustersight/internal/report"
 )
 
 func newRCACommand(g *globalOptions) *cobra.Command {
@@ -20,20 +20,20 @@ func newRCACommand(g *globalOptions) *cobra.Command {
 		Use:     "rca <namespace>/<workload> | <namespace>/<kind>/<name>",
 		Aliases: []string{"diagnose", "why"},
 		Short:   "Find the probable root cause of a failing workload, with the evidence",
-		Long: `Diagnose a workload: Kurix collects its logs (current and previous run),
+		Long: `Diagnose a workload: ClusterSight collects its logs (current and previous run),
 events, status, rollout history with a diff of the latest change, and
 related objects (Services, ConfigMaps, Secrets' key names, volume claims,
 nodes), then matches deterministic rules against that evidence.
 
 Every cause cites the log lines, events or diff entries it rests on. When no
-rule matches, the verdict is "unknown": Kurix does not guess. Fixes are
+rule matches, the verdict is "unknown": ClusterSight does not guess. Fixes are
 suggestions only; nothing is changed.
 
 Examples:
-  kurix rca application-dev/payment-service
-  kurix rca application-dev/deployment/payment-service
-  kurix rca -n analytics job/ledger-reconcile-29071440
-  kurix rca application-dev/payment-service -o md > rca.md`,
+  clustersight rca application-dev/payment-service
+  clustersight rca application-dev/deployment/payment-service
+  clustersight rca -n analytics job/ledger-reconcile-29071440
+  clustersight rca application-dev/payment-service -o md > rca.md`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if g.output != "table" && g.output != "json" && g.output != "md" && g.output != "markdown" {
@@ -89,9 +89,9 @@ configuration assessment; or of one workload when given; or of the
 assessment alone with --scope assessment.
 
 Examples:
-  kurix report --format pdf --out kurix-report.pdf
-  kurix report application-dev/payment-service --format md
-  kurix report --scope assessment --area security --format pdf --out security.pdf`,
+  clustersight report --format pdf --out clustersight-report.pdf
+  clustersight report application-dev/payment-service --format md
+  clustersight report --scope assessment --area security --format pdf --out security.pdf`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format = strings.ToLower(format)
@@ -214,7 +214,7 @@ func printRCA(w io.Writer, r *rca.Report) {
 			for _, l := range pe.Logs {
 				for _, e := range l.ErrorLines {
 					if printed == 0 {
-						fmt.Fprintln(w, "\nError lines Kurix found (unexplained):")
+						fmt.Fprintln(w, "\nError lines ClusterSight found (unexplained):")
 					}
 					if printed < 8 {
 						fmt.Fprintf(w, "  %s/%s:%d  %s\n", pe.Pod.Name, l.Container, e.N, truncate(e.Text, 200))
@@ -248,6 +248,6 @@ func printRCA(w io.Writer, r *rca.Report) {
 		fmt.Fprintf(w, "\nnote: %s\n", n)
 	}
 	if len(r.Checked) > 0 {
-		fmt.Fprintf(w, "\nChecked %d rules. Kurix is read-only; nothing was changed.\n", len(r.Checked))
+		fmt.Fprintf(w, "\nChecked %d rules. ClusterSight is read-only; nothing was changed.\n", len(r.Checked))
 	}
 }

@@ -161,7 +161,7 @@ export function OppDetail({ o }: { o: FinOpsOpportunity }) {
           Caveat: {c}
         </p>
       ))}
-      <p className="muted small">Kurix is read-only: nothing here was applied. Estimated saving {usd(o.monthlySavings)} a month at list prices.</p>
+      <p className="muted small">ClusterSight is read-only: nothing here was applied. Estimated saving {usd(o.monthlySavings)} a month at list prices.</p>
     </div>
   );
 }

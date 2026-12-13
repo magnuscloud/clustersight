@@ -1,5 +1,5 @@
 // Command refreshprices rewrites internal/finops/prices.json, the built-in
-// price table Kurix falls back to, from the AWS Price List API and the public
+// price table ClusterSight falls back to, from the AWS Price List API and the public
 // Azure Retail Prices API. Run it before a release:
 //
 //	go run ./cmd/refreshprices
@@ -25,8 +25,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 
-	"github.com/magnuscloud/kurix/internal/finops"
-	"github.com/magnuscloud/kurix/internal/onboard"
+	"github.com/magnuscloud/clustersight/internal/finops"
+	"github.com/magnuscloud/clustersight/internal/onboard"
 )
 
 func main() {

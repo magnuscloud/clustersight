@@ -1,7 +1,7 @@
-# Kurix build targets. Run `make help` for a summary.
+# ClusterSight build targets. Run `make help` for a summary.
 
-BINARY  := kurix
-PKG     := github.com/magnuscloud/kurix
+BINARY  := clustersight
+PKG     := github.com/magnuscloud/clustersight
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -9,7 +9,7 @@ LDFLAGS := -s -w \
 	-X $(PKG)/internal/version.Version=$(VERSION) \
 	-X $(PKG)/internal/version.Commit=$(COMMIT) \
 	-X $(PKG)/internal/version.Date=$(DATE)
-IMAGE   ?= kurix:$(VERSION)
+IMAGE   ?= clustersight:$(VERSION)
 
 .PHONY: refresh-prices help build build-go ui test test-go test-ui test-launcher lint run demo docker clean
 
@@ -19,7 +19,7 @@ help: ## Show this help
 build: ui build-go ## Build the UI and a single binary with the UI embedded
 
 build-go: ## Build the Go binary only (UI is embedded if web/dist was built)
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/kurix
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/clustersight
 
 ui: ## Build the React UI into web/dist
 	cd web && npm ci && npm run build
@@ -29,7 +29,7 @@ test: test-go test-ui test-launcher ## Run all tests
 test-go: ## Run Go tests
 	go test -race ./...
 
-test-launcher: ## Test the kurix.cjs launcher
+test-launcher: ## Test the clustersight.cjs launcher
 	node --test test/launcher.test.cjs
 
 test-ui: ## Type-check and test the UI

@@ -5,24 +5,22 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/magnuscloud/clustersight/internal/apphome"
 )
 
 // Config remembers, per cluster context, the Prometheus service the person
-// chose, in a small file next to Kurix's other local settings.
+// chose, in a small file next to ClusterSight's other local settings.
 type Config struct {
 	Path string
 	mu   sync.Mutex
 }
 
-// DefaultConfig is $KURIX_HOME/prometheus.json (default ~/.kurix).
+// DefaultConfig is $CLUSTERSIGHT_HOME/prometheus.json (default ~/.clustersight).
 func DefaultConfig() *Config {
-	home := os.Getenv("KURIX_HOME")
-	if home == "" {
-		h, err := os.UserHomeDir()
-		if err != nil {
-			return &Config{}
-		}
-		home = filepath.Join(h, ".kurix")
+	home, err := apphome.Dir()
+	if err != nil {
+		return &Config{}
 	}
 	return &Config{Path: filepath.Join(home, "prometheus.json")}
 }

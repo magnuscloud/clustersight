@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/magnuscloud/kurix/internal/finops"
+	"github.com/magnuscloud/clustersight/internal/finops"
 )
 
 const finopsSettingsPath = "/api/v1/finops/settings"

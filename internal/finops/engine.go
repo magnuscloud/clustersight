@@ -15,7 +15,7 @@ import (
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 // Options configure a run.
@@ -1036,7 +1036,7 @@ func (r *run) finish(vols []VolumeCost, lbs []LBCost, skipped []string) {
 		w.Total = w.Compute + w.Storage
 	}
 	if len(skipped) > 0 {
-		r.note("Kurix may not read " + strings.Join(skipped, ", ") + " with these credentials; the costs that depend on them are left out.")
+		r.note("ClusterSight may not read " + strings.Join(skipped, ", ") + " with these credentials; the costs that depend on them are left out.")
 	}
 	r.note("Node cost is shared between pods by what they request (half by CPU, half by memory); capacity nobody requested is shown as unallocated, not charged to a namespace.")
 }

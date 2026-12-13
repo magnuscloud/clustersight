@@ -2,8 +2,8 @@
 // sign-in, account and role selection, EKS and bastion discovery, and
 // writing kubeconfig contexts, plus switching the connected context.
 //
-// It is only mounted when Kurix serves on a loopback address (the
-// launcher's `node kurix.cjs ui`), and every request must come from that
+// It is only mounted when ClusterSight serves on a loopback address (the
+// launcher's `node clustersight.cjs ui`), and every request must come from that
 // address: these endpoints change local files, never a cluster.
 package setupapi
 
@@ -18,8 +18,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 
-	"github.com/magnuscloud/kurix/internal/connect"
-	"github.com/magnuscloud/kurix/internal/onboard"
+	"github.com/magnuscloud/clustersight/internal/connect"
+	"github.com/magnuscloud/clustersight/internal/onboard"
 )
 
 // Service holds onboarding state between requests.
@@ -81,7 +81,7 @@ type Status struct {
 	ExpiresAt *time.Time        `json:"expiresAt,omitempty"`
 	// SSOState is none, valid, renewable or expired (see onboard.SSOState).
 	SSOState onboard.SSOState `json:"ssoState"`
-	// Renews: Kurix renews the SSO token by itself until the session ends.
+	// Renews: ClusterSight renews the SSO token by itself until the session ends.
 	Renews bool `json:"renews"`
 	// RenewError says why a renewal could not be tried (AWS unreachable).
 	RenewError string            `json:"renewError,omitempty"`
@@ -180,7 +180,7 @@ func (s *Service) tools(ctx context.Context) []onboard.Tool {
 // checkSSO reports the SSO sign-in state. When the access token has run out
 // but a refresh token is there, it tries one renewal (at most once a
 // minute), so the page shows the truth: signed in, or expired. The renewal
-// is the same IAM Identity Center call Kurix makes whenever it uses the
+// is the same IAM Identity Center call ClusterSight makes whenever it uses the
 // token; it changes nothing in any AWS account.
 func (s *Service) checkSSO(ctx context.Context, c onboard.SSOConfig) (onboard.SSOStatus, error) {
 	chk := s.Auth.Check(c)
@@ -284,7 +284,7 @@ func (s *Service) Logout() error {
 	return s.Auth.Logout()
 }
 
-// PasteSTS checks pasted credentials, stores them in the Kurix credentials
+// PasteSTS checks pasted credentials, stores them in the ClusterSight credentials
 // file and adds (or refreshes) their account, ready for discovery.
 func (s *Service) PasteSTS(ctx context.Context, text, name string) (*onboard.Account, error) {
 	c, err := onboard.ParseSTS(text)
@@ -576,7 +576,7 @@ func (s *Service) Configure(sel []onboard.Selection) ([]onboard.Configured, erro
 	if err != nil {
 		return nil, err
 	}
-	return onboard.Configure(s.Paths, st, sel, onboard.Tools{AWS: s.Look("aws"), Kurix: onboard.SelfPath()})
+	return onboard.Configure(s.Paths, st, sel, onboard.Tools{AWS: s.Look("aws"), ClusterSight: onboard.SelfPath()})
 }
 
 // autoConnect follows a fresh SSO sign-in: it lists the accounts (keeping
@@ -594,7 +594,7 @@ func (s *Service) autoConnect() {
 	}
 }
 
-// autoConfigure configures every discovered cluster Kurix has a way to
+// autoConfigure configures every discovered cluster ClusterSight has a way to
 // reach, with its recommended access. Callers hold s.mu. It returns how
 // many clusters were newly configured.
 func (s *Service) autoConfigure() (int, error) {
@@ -611,7 +611,7 @@ func (s *Service) autoConfigure() (int, error) {
 	if len(sel) == 0 {
 		return 0, nil
 	}
-	_, err = onboard.Configure(s.Paths, st, sel, onboard.Tools{AWS: s.Look("aws"), Kurix: onboard.SelfPath()})
+	_, err = onboard.Configure(s.Paths, st, sel, onboard.Tools{AWS: s.Look("aws"), ClusterSight: onboard.SelfPath()})
 	return len(sel), err
 }
 

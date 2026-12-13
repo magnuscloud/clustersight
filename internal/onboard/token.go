@@ -16,14 +16,14 @@ import (
 )
 
 // EKS tokens from `aws eks get-token` are valid for about 15 minutes, but
-// the AWS CLI takes 1–2 s to start each time. Kurix's kubeconfig calls
-// `kurix aws token`, which reuses a cached token until a minute before it
-// expires. The cache is in the Kurix home, readable only by the user.
+// the AWS CLI takes 1–2 s to start each time. ClusterSight's kubeconfig calls
+// `clustersight aws token`, which reuses a cached token until a minute before it
+// expires. The cache is in the ClusterSight home, readable only by the user.
 
 // TokenCacheDir is where cached EKS tokens live.
 func TokenCacheDir(p Paths) string { return filepath.Join(p.Home, "cache", "eks-tokens") }
 
-// SelfPath is the running Kurix binary, for kubeconfig exec entries, or ""
+// SelfPath is the running ClusterSight binary, for kubeconfig exec entries, or ""
 // when it is a temporary `go run` build that will not be there later.
 func SelfPath() string {
 	exe, err := os.Executable()

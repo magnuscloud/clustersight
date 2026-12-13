@@ -1,6 +1,6 @@
 // Package finops estimates what a cluster costs and where it can cost less.
 //
-// Everything here is a list-price estimate built from objects Kurix reads
+// Everything here is a list-price estimate built from objects ClusterSight reads
 // (nodes, pods, volumes, Services) and usage from Prometheus or
 // metrics-server. It is not the cloud bill: real billing data (Cost
 // Explorer, CUR, Azure Cost Management) is a later addition. Nothing is
@@ -207,7 +207,7 @@ type Opportunity struct {
 	// Evidence is the numbers the estimate is based on.
 	Evidence []string `json:"evidence"`
 	Action   string   `json:"action"`
-	// Command is a kubectl command the operator may run. Kurix never runs it.
+	// Command is a kubectl command the operator may run. ClusterSight never runs it.
 	Command string   `json:"command,omitempty"`
 	Caveats []string `json:"caveats,omitempty"`
 }

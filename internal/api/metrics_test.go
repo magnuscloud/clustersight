@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/magnuscloud/kurix/internal/metrics"
+	"github.com/magnuscloud/clustersight/internal/metrics"
 )
 
 func TestMetricsChartDemo(t *testing.T) {

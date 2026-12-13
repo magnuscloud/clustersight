@@ -344,7 +344,7 @@ func recommend(c *Cluster) {
 	default:
 		c.Recommended = AccessUnreachable
 		if len(c.Bastions) == 0 {
-			c.Notes = append(c.Notes, "private endpoint only, and no bastion host was found: tag an SSM-managed instance in "+c.VpcID+" with kurix:bastion=true, or name it *bastion*")
+			c.Notes = append(c.Notes, "private endpoint only, and no bastion host was found: tag an SSM-managed instance in "+c.VpcID+" with clustersight:bastion=true, or name it *bastion*")
 		} else {
 			c.Notes = append(c.Notes, "private endpoint only, and no bastion host has an online SSM agent: start "+c.Bastions[0].ID+" or check its SSM agent and instance role")
 		}
@@ -435,7 +435,7 @@ func isNode(tags map[string]string) bool {
 
 // rankBastions picks instances that can forward to the cluster's private
 // endpoint through SSM, best first:
-//   - tagged kurix:bastion=true (the explicit choice),
+//   - tagged clustersight:bastion=true (the explicit choice),
 //   - a Name or tag that says bastion or jump host,
 //   - otherwise any SSM-online instance in the cluster's VPC that is not a node.
 func rankBastions(all []instance, c Cluster) []Bastion {
@@ -443,13 +443,13 @@ func rankBastions(all []instance, c Cluster) []Bastion {
 	for _, in := range all {
 		b := Bastion{ID: in.id, Name: in.name, State: in.state, PrivateIP: in.ip, VpcID: in.vpc, SSM: in.ssm, SameVPC: in.vpc != "" && in.vpc == c.VpcID}
 		var reasons []string
-		if strings.EqualFold(in.tags["kurix:bastion"], "true") {
+		if strings.EqualFold(in.tags["clustersight:bastion"], "true") {
 			b.Score += 100
-			reasons = append(reasons, "tagged kurix:bastion=true")
+			reasons = append(reasons, "tagged clustersight:bastion=true")
 		}
 		named := false
 		for k, v := range in.tags {
-			if k == "kurix:bastion" {
+			if k == "clustersight:bastion" {
 				continue
 			}
 			if bastionRE.MatchString(v) || (k != "Name" && bastionRE.MatchString(k)) {

@@ -17,8 +17,8 @@ func IsNotConnected(err error) bool {
 	return errors.As(err, &nc)
 }
 
-// Unavailable stands in for an Inspector when Kurix could not connect to a
-// cluster. It lets `kurix serve` start and the UI explain what to do,
+// Unavailable stands in for an Inspector when ClusterSight could not connect to a
+// cluster. It lets `clustersight serve` start and the UI explain what to do,
 // instead of the process exiting.
 type Unavailable struct{ Reason error }
 

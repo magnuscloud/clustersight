@@ -1,4 +1,4 @@
-// Package demo provides an in-memory sample cluster so Kurix can be
+// Package demo provides an in-memory sample cluster so ClusterSight can be
 // demonstrated, developed and smoke-tested without access to a real cluster.
 //
 // The data is synthetic and illustrative. It deliberately contains common
@@ -22,7 +22,7 @@ import (
 )
 
 // ContextName is reported as the kubeconfig context in demo mode.
-const ContextName = "kurix-demo"
+const ContextName = "clustersight-demo"
 
 // Clientset returns a fake clientset populated with the sample cluster.
 func Clientset() kubernetes.Interface {

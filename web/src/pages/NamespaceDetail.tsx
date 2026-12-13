@@ -82,7 +82,7 @@ export function NamespaceDetail() {
           )}
           {d.unreadable && d.unreadable.length > 0 && (
             <div className="alert">
-              Kurix may not read {d.unreadable.join(", ")} here with these credentials; those sections may be empty.
+              ClusterSight may not read {d.unreadable.join(", ")} here with these credentials; those sections may be empty.
             </div>
           )}
 

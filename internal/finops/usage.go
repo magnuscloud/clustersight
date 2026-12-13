@@ -9,8 +9,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/metrics"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/metrics"
 )
 
 // PodUsage is what one pod actually used, summed over its containers.

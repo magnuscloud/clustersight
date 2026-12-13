@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/kurix/internal/demo"
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/rca"
+	"github.com/magnuscloud/clustersight/internal/demo"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/rca"
 )
 
 func demoEngine() rca.Engine {

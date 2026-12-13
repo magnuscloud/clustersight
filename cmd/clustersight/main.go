@@ -1,10 +1,10 @@
-// Command kurix is the Kurix CLI and API server.
+// Command clustersight is the ClusterSight CLI and API server.
 package main
 
 import (
 	"os"
 
-	"github.com/magnuscloud/kurix/internal/cli"
+	"github.com/magnuscloud/clustersight/internal/cli"
 )
 
 func main() {

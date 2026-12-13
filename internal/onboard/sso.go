@@ -22,7 +22,7 @@ import (
 )
 
 // ErrNotSignedIn means there is no usable SSO token: sign in first.
-var ErrNotSignedIn = errors.New("not signed in to AWS (use Connect AWS in the UI, or run `kurix aws login` or `kurix aws sts`)")
+var ErrNotSignedIn = errors.New("not signed in to AWS (use Connect AWS in the UI, or run `clustersight aws login` or `clustersight aws sts`)")
 
 // ErrSessionExpired means there was an SSO sign-in, but it has run out (or
 // AWS no longer accepts it) and cannot be renewed. errors.Is(err,
@@ -32,7 +32,7 @@ var ErrSessionExpired error = sessionExpired{}
 type sessionExpired struct{}
 
 func (sessionExpired) Error() string {
-	return "your AWS SSO sign-in has expired: sign in again (Sign in again in Connect AWS, or run `kurix aws login`)"
+	return "your AWS SSO sign-in has expired: sign in again (Sign in again in Connect AWS, or run `clustersight aws login`)"
 }
 
 func (sessionExpired) Is(target error) bool { return target == ErrNotSignedIn }
@@ -52,7 +52,7 @@ func ValidateSSO(c SSOConfig) error {
 }
 
 // CachedToken is the AWS CLI's SSO token cache format, so the AWS CLI and
-// Kurix share one sign-in. It is a secret: it stays in the user's home
+// ClusterSight share one sign-in. It is a secret: it stays in the user's home
 // folder (mode 0600) and is never written anywhere else.
 type CachedToken struct {
 	StartURL              string `json:"startUrl"`
@@ -140,7 +140,7 @@ const (
 type SSOStatus struct {
 	State     SSOState  `json:"state"`
 	ExpiresAt time.Time `json:"expiresAt"`
-	// Renews is true when Kurix can renew the access token by itself (until
+	// Renews is true when ClusterSight can renew the access token by itself (until
 	// the user's IAM Identity Center session ends, which AWS does not say).
 	Renews bool `json:"renews"`
 }
@@ -214,7 +214,7 @@ func (a *Auth) Start(ctx context.Context, c SSOConfig) (*DeviceAuth, error) {
 	}
 	oidc := a.API.OIDC(c.Region)
 	reg, err := oidc.RegisterClient(ctx, &ssooidc.RegisterClientInput{
-		ClientName: aws.String("kurix"),
+		ClientName: aws.String("clustersight"),
 		ClientType: aws.String("public"),
 		Scopes:     []string{"sso:account:access"},
 	})

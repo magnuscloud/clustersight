@@ -1,4 +1,4 @@
-module github.com/magnuscloud/kurix
+module github.com/magnuscloud/clustersight
 
 go 1.24.7
 

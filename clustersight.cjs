@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /*
- * Kurix launcher: Intelligent Kubernetes Operations.
+ * ClusterSight launcher: Intelligent Kubernetes Operations.
  *
  * One file, no npm packages. Needs Node.js 18 or later.
  *
- *   node kurix.cjs ui [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
- *   node kurix.cjs build [--force]
- *   node kurix.cjs aws login|discover|configure  connect EKS clusters through AWS SSO
- *   node kurix.cjs <kurix command> [flags]      e.g. health, nodes, pods -n app, events -w
- *   node kurix.cjs version
+ *   node clustersight.cjs ui [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
+ *   node clustersight.cjs build [--force]
+ *   node clustersight.cjs aws login|discover|configure  connect EKS clusters through AWS SSO
+ *   node clustersight.cjs <clustersight command> [flags]      e.g. health, nodes, pods -n app, events -w
+ *   node clustersight.cjs version
  *
- * The engine is a Go binary (bin/kurix, with the web UI embedded). This
+ * The engine is a Go binary (bin/clustersight, with the web UI embedded). This
  * launcher builds it when it is missing or older than the source, then runs
  * it. Building needs Go 1.24+ and npm the first time and after `git pull`.
  *
- * Kurix is read-only: it never changes your cluster.
+ * ClusterSight is read-only: it never changes your cluster.
  */
 "use strict";
 
@@ -26,20 +26,20 @@ const childProcess = require("node:child_process");
 
 const ROOT = __dirname;
 const IS_WINDOWS = process.platform === "win32";
-const BINARY = path.join(ROOT, "bin", IS_WINDOWS ? "kurix.exe" : "kurix");
+const BINARY = path.join(ROOT, "bin", IS_WINDOWS ? "clustersight.exe" : "clustersight");
 const DEFAULT_PORT = 9100; // Wayfinder uses 9000; both can run side by side.
 
-const USAGE = `Kurix: Intelligent Kubernetes Operations (read-only).
+const USAGE = `ClusterSight: Intelligent Kubernetes Operations (read-only).
 
 Usage:
-  node kurix.cjs <command> [arguments]
+  node clustersight.cjs <command> [arguments]
 
 Commands:
   ui [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
                          Start the web UI on 127.0.0.1 and open it in your browser
                          --demo uses a built-in sample cluster (no cluster needed)
                          --verbose logs every request and cluster error to the terminal
-  build [--force]        Build bin/kurix (UI + engine); runs automatically when needed
+  build [--force]        Build bin/clustersight (UI + engine); runs automatically when needed
   health                 Cluster health assessment with findings
   nodes                  Nodes: readiness, pressure, capacity
   pods [-n ns] [--unhealthy]
@@ -62,14 +62,14 @@ Connect Amazon EKS clusters through AWS SSO (or use Connect AWS in the UI):
   aws discover [--regions eu-west-1,us-east-1]
                          Find the accounts and regions with EKS clusters,
                          the clusters, and bastion hosts for private ones
-  aws configure --all    Write kubeconfig contexts (to ~/.kurix/kubeconfig)
+  aws configure --all    Write kubeconfig contexts (to ~/.clustersight/kubeconfig)
   aws status             Sign-in, tools and configured clusters
-  contexts               Contexts Kurix can use
+  contexts               Contexts ClusterSight can use
   tunnel <context>       Keep a private cluster's SSM tunnel open (for kubectl)
 
 Flags for cluster commands: --context <name>, --kubeconfig <file>, -o table|json, --demo
 
-Kurix uses your current kubeconfig context unless you pass --context.
+ClusterSight uses your current kubeconfig context unless you pass --context.
 Contexts written by "aws configure" are found automatically.
 `;
 
@@ -96,7 +96,7 @@ function newestMtime(paths) {
 
 const SOURCES = ["go.mod", "go.sum", "cmd", "internal", "web/embed.go", "web/src", "web/index.html", "web/public", "web/package.json", "web/package-lock.json"];
 
-/** True when bin/kurix is missing or older than any source file. */
+/** True when bin/clustersight is missing or older than any source file. */
 function needsBuild(root = ROOT, binary = BINARY) {
   let bin;
   try { bin = fs.statSync(binary).mtimeMs; } catch { return true; }
@@ -149,7 +149,7 @@ function gitDescribe() {
 function build(log) {
   const missing = ["go", "npm"].filter((t) => !have(t));
   if (missing.length) {
-    throw new Error(`Building Kurix needs ${missing.join(" and ")} on your PATH.\n` +
+    throw new Error(`Building ClusterSight needs ${missing.join(" and ")} on your PATH.\n` +
       "  Go:      https://go.dev/dl/ (1.24 or later)\n" +
       "  Node/npm: https://nodejs.org/ (18 or later)");
   }
@@ -161,9 +161,9 @@ function build(log) {
   log("Building the web UI...\n");
   run("npm", ["run", "--silent", "--no-update-notifier", "build"], web);
   log("Building the engine...\n");
-  const pkg = "github.com/magnuscloud/kurix/internal/version";
+  const pkg = "github.com/magnuscloud/clustersight/internal/version";
   const ldflags = `-s -w -X ${pkg}.Version=${gitDescribe()} -X ${pkg}.Date=${new Date().toISOString()}`;
-  run("go", ["build", "-trimpath", "-ldflags", ldflags, "-o", BINARY, "./cmd/kurix"], ROOT, { CGO_ENABLED: "0" });
+  run("go", ["build", "-trimpath", "-ldflags", ldflags, "-o", BINARY, "./cmd/clustersight"], ROOT, { CGO_ENABLED: "0" });
   log(`Built ${path.relative(ROOT, BINARY)}\n`);
 }
 
@@ -235,12 +235,12 @@ function openBrowser(url) {
   let args;
   if (IS_WINDOWS) [cmd, args] = ["rundll32", ["url.dll,FileProtocolHandler", url]];
   else if (process.platform === "darwin") [cmd, args] = ["open", [url]];
-  else if (inWsl()) [cmd, args] = ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Start-Process $env:KURIX_URL"]];
+  else if (inWsl()) [cmd, args] = ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Start-Process $env:CLUSTERSIGHT_URL"]];
   else [cmd, args] = ["xdg-open", [url]];
   const child = childProcess.spawn(cmd, args, {
     detached: true, stdio: "ignore", windowsHide: true,
     cwd: inWsl() ? "/mnt/c" : undefined,
-    env: { ...process.env, KURIX_URL: url, WSLENV: `KURIX_URL:${process.env.WSLENV || ""}` },
+    env: { ...process.env, CLUSTERSIGHT_URL: url, WSLENV: `CLUSTERSIGHT_URL:${process.env.WSLENV || ""}` },
   });
   child.on("error", () => {});
   child.unref();
@@ -249,8 +249,8 @@ function openBrowser(url) {
 async function ui(args, log, err) {
   const opts = parseUiArgs(args);
   if (opts.help) { log(USAGE); return 0; }
-  if (opts.error) { err(`${opts.error}\nusage: node kurix.cjs ui [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]\n`); return 2; }
-  if (!(await portFree(opts.port))) { err(`Port ${opts.port} is in use. Pick another with --port, e.g. node kurix.cjs ui --port ${opts.port + 1}\n`); return 1; }
+  if (opts.error) { err(`${opts.error}\nusage: node clustersight.cjs ui [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]\n`); return 2; }
+  if (!(await portFree(opts.port))) { err(`Port ${opts.port} is in use. Pick another with --port, e.g. node clustersight.cjs ui --port ${opts.port + 1}\n`); return 1; }
   ensureBuilt(log);
 
   const url = `http://127.0.0.1:${opts.port}/`;
@@ -262,7 +262,7 @@ async function ui(args, log, err) {
   const exited = new Promise((resolve) => child.on("exit", (code) => resolve(code ?? 0)));
   const ready = await Promise.race([waitForHealthy(url, 20000), exited.then(() => false)]);
   if (ready) {
-    log(`\nKurix UI is running${opts.passthrough.includes("--demo") ? " with the sample cluster" : ""}:\n\n  ${url}\n\nPress Ctrl+C to stop.\n\n`);
+    log(`\nClusterSight UI is running${opts.passthrough.includes("--demo") ? " with the sample cluster" : ""}:\n\n  ${url}\n\nPress Ctrl+C to stop.\n\n`);
     if (opts.browser) openBrowser(url);
   }
   return exited;
@@ -289,7 +289,7 @@ async function main(argv) {
         return await ui(args, log, err);
       case "build":
         if (args.includes("--force") || needsBuild()) build(log);
-        else log("bin/kurix is up to date.\n");
+        else log("bin/clustersight is up to date.\n");
         return 0;
       default: {
         // Everything else goes to the engine CLI: health, nodes, pods, ...

@@ -3,7 +3,7 @@ package inspect
 import (
 	"bufio"
 	"context"
-	"github.com/magnuscloud/kurix/internal/metrics"
+	"github.com/magnuscloud/clustersight/internal/metrics"
 	"io"
 	"time"
 
@@ -11,7 +11,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/kurix/internal/explore"
+	"github.com/magnuscloud/clustersight/internal/explore"
 )
 
 // LogRequest selects the container log to read.
@@ -70,17 +70,17 @@ func (in *Inspector) Now() time.Time { return in.now() }
 // ContextName is the kubeconfig context the inspector reads.
 func (in *Inspector) ContextName() string { return in.context }
 
-// PodInfoOf converts a pod into Kurix's view of it, with its health,
+// PodInfoOf converts a pod into ClusterSight's view of it, with its health,
 // most telling reason and message.
 func PodInfoOf(p *corev1.Pod) PodInfo { return podInfo(p) }
 
-// NodeInfoOf converts a node into Kurix's view of it.
+// NodeInfoOf converts a node into ClusterSight's view of it.
 func NodeInfoOf(n *corev1.Node) NodeInfo { return nodeInfo(n) }
 
-// DeploymentInfoOf converts a deployment into Kurix's view of it.
+// DeploymentInfoOf converts a deployment into ClusterSight's view of it.
 func DeploymentInfoOf(d *appsv1.Deployment) DeploymentInfo { return deploymentInfo(d) }
 
-// EventInfoOf converts an event into Kurix's view of it.
+// EventInfoOf converts an event into ClusterSight's view of it.
 func EventInfoOf(e *corev1.Event) EventInfo { return eventInfo(e) }
 
 // Current returns the inspector itself. It lets an Inspector stand in for a

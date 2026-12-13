@@ -1,8 +1,8 @@
 {
-  "name": "kurix-ui",
+  "name": "clustersight-ui",
   "private": true,
   "version": "0.1.0",
-  "description": "Kurix web UI (React + TypeScript)",
+  "description": "ClusterSight web UI (React + TypeScript)",
   "type": "module",
   "scripts": {
     "dev": "vite",

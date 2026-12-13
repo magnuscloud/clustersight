@@ -6,10 +6,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kurix/internal/demo"
-	"github.com/magnuscloud/kurix/internal/finops"
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/onboard"
+	"github.com/magnuscloud/clustersight/internal/demo"
+	"github.com/magnuscloud/clustersight/internal/finops"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/onboard"
 )
 
 // finopsOptions are the pricing settings and price book for in's cluster.
@@ -35,13 +35,13 @@ func newFinOpsCommand(g *globalOptions) *cobra.Command {
 		Short: "Estimate cluster cost and find savings (read-only)",
 		Long: `Estimate what the cluster costs per month from public list prices, split by
 namespace, workload and node, and rank the ways to spend less. Costs are
-estimates, not your cloud bill. Kurix only reads; opportunities are
+estimates, not your cloud bill. ClusterSight only reads; opportunities are
 recommendations.
 
 Examples:
-  kurix finops
-  kurix finops --top 5 -o json
-  kurix report --scope finops --format pdf --out finops.pdf`,
+  clustersight finops
+  clustersight finops --top 5 -o json
+  clustersight report --scope finops --format pdf --out finops.pdf`,
 		Args: cobra.NoArgs,
 	}, func(cmd *cobra.Command, in *inspect.Inspector) (any, error) {
 		ctx, cancel := g.ctx(cmd.Context())

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 type slowInsp struct {

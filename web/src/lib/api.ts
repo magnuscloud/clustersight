@@ -1,4 +1,4 @@
-// Thin read-only client for the Kurix engine API.
+// Thin read-only client for the ClusterSight engine API.
 import type {
   Account,
   AssessArea,
@@ -66,7 +66,7 @@ async function parse<T>(res: Response): Promise<T> {
 }
 
 /**
- * POSTs to the local setup API. The X-Kurix-Request header and JSON body
+ * POSTs to the local setup API. The X-ClusterSight-Request header and JSON body
  * are what the server checks to know the request came from this page.
  */
 async function post<T>(
@@ -80,7 +80,7 @@ async function post<T>(
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      "X-Kurix-Request": "1",
+      "X-ClusterSight-Request": "1",
     },
     body: JSON.stringify(body),
   });
@@ -128,7 +128,7 @@ const warmed = new Map<string, { at: number; promise: Promise<unknown> }>();
 
 // Saved data. When the server answers a list view from its disk snapshot (it
 // does so right after a restart, or while a cluster is still connecting), the
-// answer carries X-Kurix-Cached-At. Pages show it at once, a banner says how
+// answer carries X-ClusterSight-Cached-At. Pages show it at once, a banner says how
 // old it is, and the pages are asked to refresh until live data arrives.
 let cachedAt: string | undefined;
 let refreshTimer: number | undefined;
@@ -153,7 +153,7 @@ function setCachedAt(v: string | undefined) {
 }
 
 function noteResponse(r: Response): Response {
-  const ts = r.headers.get("X-Kurix-Cached-At");
+  const ts = r.headers.get("X-ClusterSight-Cached-At");
   if (ts) {
     if (!cachedAt || ts < cachedAt) setCachedAt(ts);
     if (refreshTimer === undefined) {
@@ -166,7 +166,7 @@ function noteResponse(r: Response): Response {
         if (!cachedAt || Date.now() - began > 600_000) return;
         recent.clear();
         warmed.clear();
-        window.dispatchEvent(new Event("kurix:refresh"));
+        window.dispatchEvent(new Event("clustersight:refresh"));
         wait = Math.min(wait * 2, 30_000);
         refreshTimer = window.setTimeout(again, wait);
       }, wait);
@@ -422,7 +422,7 @@ export function finopsReportURL(format: "md" | "pdf"): string {
 export async function saveFinopsSettings(s: FinOpsSettings): Promise<void> {
   const r = await fetch(`${BASE}/finops/settings`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Kurix-Request": "1", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", "X-ClusterSight-Request": "1", Accept: "application/json" },
     body: JSON.stringify(s),
   });
   if (!r.ok) {
@@ -437,7 +437,7 @@ export async function saveFinopsSettings(s: FinOpsSettings): Promise<void> {
   forceRefresh();
 }
 
-/** Kinds Kurix can diagnose. */
+/** Kinds ClusterSight can diagnose. */
 export const DIAGNOSABLE = [
   "Deployment",
   "StatefulSet",

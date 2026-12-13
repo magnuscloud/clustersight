@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/fleet"
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/kube"
-	"github.com/magnuscloud/kurix/internal/onboard"
+	"github.com/magnuscloud/clustersight/internal/fleet"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/kube"
+	"github.com/magnuscloud/clustersight/internal/onboard"
 )
 
 // fleetStale is how old the active cluster's summary may get before a

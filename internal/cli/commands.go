@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kurix/internal/inspect"
-	"github.com/magnuscloud/kurix/internal/version"
+	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/version"
 )
 
 // readCommand wraps the boilerplate shared by read-only subcommands:
@@ -129,10 +129,10 @@ func newEventsCommand(g *globalOptions) *cobra.Command {
 func newVersionCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Print the Kurix version",
+		Short: "Print the ClusterSight version",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
-			fmt.Fprintf(cmd.OutOrStdout(), "kurix %s (commit %s, built %s)\n",
+			fmt.Fprintf(cmd.OutOrStdout(), "clustersight %s (commit %s, built %s)\n",
 				version.Version, version.Commit, version.Date)
 		},
 	}

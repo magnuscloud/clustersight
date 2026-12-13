@@ -268,7 +268,7 @@ func allZero(p []Point) bool {
 
 // Range runs one PromQL range query over the last d at the given step, for
 // callers that analyse the series themselves (FinOps usage). The expression
-// must come from Kurix, never from a request: names are validated by the
+// must come from ClusterSight, never from a request: names are validated by the
 // caller. It returns ErrNoPrometheus's cause when none is found.
 func (s *Service) Range(ctx context.Context, expr string, d, step time.Duration) ([]Result, error) {
 	q, _, _, err := s.resolve(ctx)

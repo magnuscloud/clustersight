@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/kurix/internal/assess"
-	"github.com/magnuscloud/kurix/internal/rca"
+	"github.com/magnuscloud/clustersight/internal/assess"
+	"github.com/magnuscloud/clustersight/internal/rca"
 )
 
 // The assessment lists about twenty kinds of object across the whole cluster

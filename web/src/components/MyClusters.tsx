@@ -19,7 +19,7 @@ function ErrorLine({ error }: { error?: string }) {
 
 /**
  * The person's saved list of EKS clusters, kept across sign-ins. Each row
- * shows whether Kurix can connect (checked after every sign-in), and clusters
+ * shows whether ClusterSight can connect (checked after every sign-in), and clusters
  * can be added by name or removed. Nothing changes in AWS or the clusters.
  */
 export function MyClusters({
@@ -93,8 +93,8 @@ export function MyClusters({
         </button>
       </div>
       <p className="muted small">
-        The clusters Kurix keeps for you. They stay here between sign-ins, and
-        Kurix opens a connection to every one of them after you sign in, in
+        The clusters ClusterSight keeps for you. They stay here between sign-ins, and
+        ClusterSight opens a connection to every one of them after you sign in, in
         parallel, and keeps it open, so picking a cluster is instant. Private
         clusters connect through an SSM tunnel on their bastion host.
       </p>
@@ -470,7 +470,7 @@ function AddCluster({
         </div>
       )}
       <p className="muted small">
-        Or add one by name. Kurix reads it from AWS (read-only).
+        Or add one by name. ClusterSight reads it from AWS (read-only).
       </p>
       <div className="form-row">
         <select value={acct} onChange={(e) => setAccountId(e.target.value)}>
@@ -596,7 +596,7 @@ function ClusterConfig({
         <p className="muted small">
           {candidates.find((b) => b.id === pick)?.reason}
           {candidates.find((b) => b.id === pick)?.name
-            ? ` · Saved by its Name tag "${candidates.find((b) => b.id === pick)?.name}": if the instance is replaced (an Auto Scaling group, a rebuild), Kurix finds the new one with the same name.`
+            ? ` · Saved by its Name tag "${candidates.find((b) => b.id === pick)?.name}": if the instance is replaced (an Auto Scaling group, a rebuild), ClusterSight finds the new one with the same name.`
             : " · This instance has no Name tag, so it is saved by instance ID and will not follow a replacement."}
         </p>
       )}
@@ -647,7 +647,7 @@ function PrometheusConfig({ context }: { context: string }) {
       setValue(undefined);
       cur.reload();
       clearShared();
-      window.dispatchEvent(new Event("kurix:refresh"));
+      window.dispatchEvent(new Event("clustersight:refresh"));
       setMsg(
         target ? "Saved. Charts will use it." : "Back to automatic discovery.",
       );

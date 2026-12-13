@@ -526,7 +526,7 @@ type UsageRow struct {
 // NamespaceUsage is the "usage" section.
 type NamespaceUsage struct {
 	// Available is false when the cluster has no metrics API (no
-	// metrics-server) or Kurix may not read it; Reason says why.
+	// metrics-server) or ClusterSight may not read it; Reason says why.
 	Available bool       `json:"available"`
 	Reason    string     `json:"reason,omitempty"`
 	Rows      []UsageRow `json:"rows"`
@@ -546,7 +546,7 @@ func (in *Inspector) nsUsage(ctx context.Context, ns string) (*NamespaceUsage, e
 		case apierrors.IsNotFound(err) || apierrors.IsServiceUnavailable(err):
 			out.Reason = "This cluster has no metrics API. Install metrics-server to see CPU and memory usage."
 		case apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err):
-			out.Reason = "Kurix may not read pod metrics with these credentials."
+			out.Reason = "ClusterSight may not read pod metrics with these credentials."
 		default:
 			out.Reason = "Could not read pod metrics: " + err.Error()
 		}

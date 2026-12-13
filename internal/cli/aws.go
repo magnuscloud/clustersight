@@ -16,8 +16,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kurix/internal/connect"
-	"github.com/magnuscloud/kurix/internal/onboard"
+	"github.com/magnuscloud/clustersight/internal/connect"
+	"github.com/magnuscloud/clustersight/internal/onboard"
 )
 
 // awsEnv bundles what the aws subcommands need.
@@ -47,11 +47,11 @@ func newAWSCommand(g *globalOptions) *cobra.Command {
 		Long: `Sign in once with AWS SSO, find the accounts that have EKS clusters,
 discover the clusters and bastion hosts, and write kubeconfig contexts.
 
-  kurix aws login --start-url https://my-org.awsapps.com/start --region eu-west-1
-  kurix aws sts < keys.txt      # or: paste temporary credentials instead of SSO
-  kurix aws discover            # every account and enabled region
-  kurix aws configure --all     # write contexts to ~/.kurix/kubeconfig
-  kurix contexts                # list them; kurix health --context <name>
+  clustersight aws login --start-url https://my-org.awsapps.com/start --region eu-west-1
+  clustersight aws sts < keys.txt      # or: paste temporary credentials instead of SSO
+  clustersight aws discover            # every account and enabled region
+  clustersight aws configure --all     # write contexts to ~/.clustersight/kubeconfig
+  clustersight contexts                # list them; clustersight health --context <name>
 
 Every AWS call is read-only, and nothing is written to any cluster.
 Your own ~/.aws/config and ~/.kube/config are not changed.`,
@@ -113,7 +113,7 @@ func newAWSLoginCommand() *cobra.Command {
 			if err := onboard.SaveState(e.paths, st); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "\nSigned in. You can use %d AWS accounts. Next: kurix aws discover\n", len(st.Accounts))
+			fmt.Fprintf(out, "\nSigned in. You can use %d AWS accounts. Next: clustersight aws discover\n", len(st.Accounts))
 			return nil
 		},
 	}
@@ -123,13 +123,13 @@ func newAWSLoginCommand() *cobra.Command {
 	return cmd
 }
 
-// newAWSTokenCommand is what Kurix's kubeconfig runs for EKS credentials:
+// newAWSTokenCommand is what ClusterSight's kubeconfig runs for EKS credentials:
 // `aws eks get-token`, cached until a minute before the token expires.
 func newAWSTokenCommand() *cobra.Command {
 	var cluster, region, awsCLI, output string
 	cmd := &cobra.Command{
 		Use:    "token",
-		Short:  "Print a (cached) EKS token for kubeconfig exec; used by Kurix's kubeconfig",
+		Short:  "Print a (cached) EKS token for kubeconfig exec; used by ClusterSight's kubeconfig",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -161,13 +161,13 @@ func newAWSSTSCommand() *cobra.Command {
 		Short: "Sign in with pasted temporary AWS credentials instead of SSO",
 		Long: `Paste the temporary credentials your AWS access portal shows (PowerShell,
 bash, cmd or credentials-file lines, or the JSON from aws sts), then press
-Ctrl+Z Enter (Windows) or Ctrl+D. Kurix checks them with
-sts:GetCallerIdentity and keeps them in ~/.kurix/aws/credentials, readable
-only by you. The account is then scanned by kurix aws discover.
+Ctrl+Z Enter (Windows) or Ctrl+D. ClusterSight checks them with
+sts:GetCallerIdentity and keeps them in ~/.clustersight/aws/credentials, readable
+only by you. The account is then scanned by clustersight aws discover.
 
-  kurix aws sts --name sandbox
-  kurix aws sts --file keys.txt
-  kurix aws sts --forget 123456789012`,
+  clustersight aws sts --name sandbox
+  clustersight aws sts --file keys.txt
+  clustersight aws sts --forget 123456789012`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			e, err := newAWSEnv()
@@ -241,7 +241,7 @@ only by you. The account is then scanned by kurix aws discover.
 			if !c.Temporary() {
 				fmt.Fprintln(out, "Note: these are long-term access keys. Temporary (ASIA…) credentials are safer.")
 			}
-			fmt.Fprintln(out, "Next: kurix aws discover")
+			fmt.Fprintln(out, "Next: clustersight aws discover")
 			return nil
 		},
 	}
@@ -267,7 +267,7 @@ func newAWSStatusCommand() *cobra.Command {
 			}
 			p := newPrinter(cmd.OutOrStdout())
 			if st.SSO.StartURL == "" {
-				p.row("SSO", "not set up (kurix aws login --start-url ... --region ...)")
+				p.row("SSO", "not set up (clustersight aws login --start-url ... --region ...)")
 			} else {
 				chk := e.auth.Check(st.SSO)
 				if chk.State == onboard.SSORenewable {
@@ -288,7 +288,7 @@ func newAWSStatusCommand() *cobra.Command {
 				case onboard.SSORenewable:
 					state = "signed in, token renewal pending"
 				case onboard.SSOExpired:
-					state = "EXPIRED (" + exp + "); run kurix aws login again"
+					state = "EXPIRED (" + exp + "); run clustersight aws login again"
 				}
 				p.row("SSO", st.SSO.StartURL+" ("+st.SSO.Region+")", state)
 			}
@@ -305,7 +305,7 @@ func newAWSStatusCommand() *cobra.Command {
 				state := "pasted credentials"
 				if a.Expires != nil {
 					if time.Now().After(*a.Expires) {
-						state = "pasted credentials EXPIRED; run kurix aws sts again"
+						state = "pasted credentials EXPIRED; run clustersight aws sts again"
 					} else {
 						state += ", until " + a.Expires.Local().Format(time.RFC1123)
 					}
@@ -375,9 +375,9 @@ func newAWSAccountsCommand(g *globalOptions) *cobra.Command {
 		Short: "List your AWS accounts and roles, and choose the role and accounts to scan",
 		Long: `List the AWS accounts and roles your SSO sign-in can use.
 
-  kurix aws accounts --role 123456789012=ReadOnlyAccess   # pick a role
-  kurix aws accounts --only 123456789012,210987654321     # scan only these
-  kurix aws accounts --skip 123456789012                  # leave one out`,
+  clustersight aws accounts --role 123456789012=ReadOnlyAccess   # pick a role
+  clustersight aws accounts --only 123456789012,210987654321     # scan only these
+  clustersight aws accounts --skip 123456789012                  # leave one out`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := g.validateOutput(); err != nil {
@@ -539,7 +539,7 @@ func newAWSDiscoverCommand(g *globalOptions) *cobra.Command {
 				return err
 			}
 			if g.output != "json" {
-				fmt.Fprintln(cmd.OutOrStdout(), "\nNext: kurix aws configure --all   (or name the clusters to configure)")
+				fmt.Fprintln(cmd.OutOrStdout(), "\nNext: clustersight aws configure --all   (or name the clusters to configure)")
 			}
 			return nil
 		},
@@ -634,16 +634,16 @@ func newAWSConfigureCommand(g *globalOptions) *cobra.Command {
 	var access, bastions []string
 	cmd := &cobra.Command{
 		Use:   "configure [cluster ...]",
-		Short: "Write kubeconfig contexts for discovered clusters (to ~/.kurix/kubeconfig)",
+		Short: "Write kubeconfig contexts for discovered clusters (to ~/.clustersight/kubeconfig)",
 		Long: `Write kubeconfig contexts for discovered EKS clusters.
 
 Clusters are named by cluster name, account/region/name, or ID. Private
-clusters get an SSM tunnel through their bastion host; Kurix opens it
-when it connects, or run: kurix tunnel <context>
+clusters get an SSM tunnel through their bastion host; ClusterSight opens it
+when it connects, or run: clustersight tunnel <context>
 
-  kurix aws configure --all
-  kurix aws configure payments-prod --bastion payments-prod=i-0abc123def4567890
-  kurix aws configure dev-eks --access dev-eks=direct`,
+  clustersight aws configure --all
+  clustersight aws configure payments-prod --bastion payments-prod=i-0abc123def4567890
+  clustersight aws configure dev-eks --access dev-eks=direct`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			e, err := newAWSEnv()
 			if err != nil {
@@ -696,7 +696,7 @@ when it connects, or run: kurix tunnel <context>
 			for _, a := range args {
 				c := find(a)
 				if c == nil {
-					return fmt.Errorf("no discovered cluster %q (see kurix aws clusters)", a)
+					return fmt.Errorf("no discovered cluster %q (see clustersight aws clusters)", a)
 				}
 				sel = append(sel, onboard.Selection{ID: c.ID, Access: acc[c.ID], Bastion: bas[c.ID]})
 			}
@@ -712,7 +712,7 @@ when it connects, or run: kurix tunnel <context>
 			if len(sel) == 0 {
 				return errors.New("name the clusters to configure, or pass --all")
 			}
-			out, err := onboard.Configure(e.paths, st, sel, onboard.Tools{AWS: onboard.LookTool("aws"), Kurix: onboard.SelfPath()})
+			out, err := onboard.Configure(e.paths, st, sel, onboard.Tools{AWS: onboard.LookTool("aws"), ClusterSight: onboard.SelfPath()})
 			if err != nil {
 				return err
 			}
@@ -732,7 +732,7 @@ when it connects, or run: kurix tunnel <context>
 			if len(skipped) > 0 {
 				fmt.Fprintf(w, "\nSkipped (no way to reach the API server; pass --bastion <cluster>=<instance id>): %s\n", strings.Join(skipped, ", "))
 			}
-			fmt.Fprintf(w, "\nWrote %s\nKurix picks these contexts up automatically: node kurix.cjs ui, or kurix health --context <context>\n", e.paths.Kubeconfig)
+			fmt.Fprintf(w, "\nWrote %s\nClusterSight picks these contexts up automatically: node clustersight.cjs ui, or clustersight health --context <context>\n", e.paths.Kubeconfig)
 			if runtime.GOOS == "windows" {
 				fmt.Fprintf(w, "For kubectl too (PowerShell):  $env:KUBECONFIG = \"%s\"\n", e.paths.Kubeconfig)
 			} else {
@@ -750,7 +750,7 @@ when it connects, or run: kurix tunnel <context>
 func newContextsCommand(g *globalOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "contexts",
-		Short: "List the kubeconfig contexts Kurix can use",
+		Short: "List the kubeconfig contexts ClusterSight can use",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := g.validateOutput(); err != nil {
@@ -801,7 +801,7 @@ func newTunnelCommand(_ *globalOptions) *cobra.Command {
 			}
 			c := st.ClusterByContext(args[0])
 			if c == nil {
-				return fmt.Errorf("%q is not a context configured by kurix aws configure", args[0])
+				return fmt.Errorf("%q is not a context configured by clustersight aws configure", args[0])
 			}
 			if c.Access != onboard.AccessSSM {
 				return fmt.Errorf("%s reaches the API server directly; it needs no tunnel", c.Context)
@@ -839,8 +839,8 @@ func openBrowser(url string) {
 	case runtime.GOOS == "darwin":
 		cmd = exec.Command("open", url)
 	case os.Getenv("WSL_DISTRO_NAME") != "":
-		cmd = exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "Start-Process $env:KURIX_URL")
-		cmd.Env = append(os.Environ(), "KURIX_URL="+url, "WSLENV=KURIX_URL:"+os.Getenv("WSLENV"))
+		cmd = exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "Start-Process $env:CLUSTERSIGHT_URL")
+		cmd.Env = append(os.Environ(), "CLUSTERSIGHT_URL="+url, "WSLENV=CLUSTERSIGHT_URL:"+os.Getenv("WSLENV"))
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}

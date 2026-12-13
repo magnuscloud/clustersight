@@ -16,9 +16,9 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
-	"github.com/magnuscloud/kurix/internal/assess"
-	"github.com/magnuscloud/kurix/internal/demo"
-	"github.com/magnuscloud/kurix/internal/inspect"
+	"github.com/magnuscloud/clustersight/internal/assess"
+	"github.com/magnuscloud/clustersight/internal/demo"
+	"github.com/magnuscloud/clustersight/internal/inspect"
 )
 
 func run(t *testing.T, cs *fake.Clientset, o assess.Options) *assess.Report {
@@ -227,10 +227,10 @@ func TestDemoFleet(t *testing.T) {
 		}
 		got[m.Context] = r
 	}
-	if r := got["kurix-demo-staging"]; r == nil || len(r.Findings) != 0 {
+	if r := got["clustersight-demo-staging"]; r == nil || len(r.Findings) != 0 {
 		t.Errorf("staging is hardened and should pass every check: %+v", r.Findings)
 	}
-	if r := got["kurix-demo-prod-eu"]; r == nil || find(r, "SEC-01", "Deployment shop/log-shipper") == nil {
+	if r := got["clustersight-demo-prod-eu"]; r == nil || find(r, "SEC-01", "Deployment shop/log-shipper") == nil {
 		t.Error("prod-eu should report the privileged log shipper")
 	}
 }
