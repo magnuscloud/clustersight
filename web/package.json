@@ -1,8 +1,8 @@
 {
-  "name": "clustersight-ui",
+  "name": "kvista-ui",
   "private": true,
   "version": "0.1.0",
-  "description": "ClusterSight web UI (React + TypeScript)",
+  "description": "K-Vista web UI (React + TypeScript)",
   "type": "module",
   "scripts": {
     "dev": "vite",

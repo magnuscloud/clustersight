@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/magnuscloud/clustersight/internal/kube"
-	"github.com/magnuscloud/clustersight/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/kube"
+	"github.com/magnuscloud/kvista/internal/onboard"
 	"sync"
 	"time"
 )

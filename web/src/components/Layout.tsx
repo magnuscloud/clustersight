@@ -169,7 +169,7 @@ export function Layout() {
   ]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     try {
-      return JSON.parse(localStorage.getItem("clustersight.navCollapsed") ?? localStorage.getItem("kurix.navCollapsed") ?? "{}");
+      return JSON.parse(localStorage.getItem("kvista.navCollapsed") ?? localStorage.getItem("clustersight.navCollapsed") ?? localStorage.getItem("kurix.navCollapsed") ?? "{}");
     } catch {
       return {};
     }
@@ -178,7 +178,7 @@ export function Layout() {
     setCollapsed((c) => {
       const next = { ...c, [name]: !c[name] };
       try {
-        localStorage.setItem("clustersight.navCollapsed", JSON.stringify(next));
+        localStorage.setItem("kvista.navCollapsed", JSON.stringify(next));
       } catch {
         /* storage unavailable */
       }
@@ -236,7 +236,7 @@ export function Layout() {
           <div className="brand">
             <img src="/favicon.svg?v=cs1" alt="" width={30} height={30} />
             <div>
-              <strong>ClusterSight</strong>
+              <strong>K-Vista</strong>
               <span>Intelligent Kubernetes Operations</span>
             </div>
           </div>
@@ -289,7 +289,7 @@ export function Layout() {
           <div className="sidebar-foot">
             <span
               className="badge badge-readonly"
-              title="ClusterSight never modifies the cluster"
+              title="K-Vista never modifies the cluster"
             >
               Read-only mode
             </span>

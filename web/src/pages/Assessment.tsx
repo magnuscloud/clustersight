@@ -249,7 +249,7 @@ export function FindingDetail({ f }: { f: AssessFinding }) {
         </>
       )}
       {f.command && <pre className="cmd">{f.command}</pre>}
-      <p className="muted small">ClusterSight is read-only: nothing here was applied.</p>
+      <p className="muted small">K-Vista is read-only: nothing here was applied.</p>
       {w && f.workload && (
         <Link className="btn btn-small btn-primary" to={rcaPath({ namespace: w.namespace!, kind: w.kind, name: w.name })}>
           Find root cause of {w.kind} {w.name}
@@ -270,7 +270,7 @@ function ChecksCard({ checks, onPick, picked }: { checks: CheckResult[]; onPick:
   return (
     <details className="card checks">
       <summary>
-        <h2>What ClusterSight checks ({checks.length})</h2>
+        <h2>What K-Vista checks ({checks.length})</h2>
       </summary>
       <table>
         <thead>

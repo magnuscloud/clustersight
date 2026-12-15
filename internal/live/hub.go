@@ -2,7 +2,7 @@
 // resources changed, so the UI can refresh within a second of a change.
 //
 // It uses client-go shared informers (LIST once, then WATCH), so it is
-// read-only and needs only the get/list/watch verbs ClusterSight already requires.
+// read-only and needs only the get/list/watch verbs K-Vista already requires.
 package live
 
 import (
@@ -54,7 +54,7 @@ func Start(ctx context.Context, cs kubernetes.Interface, log *slog.Logger) *Hub 
 }
 
 // New returns a Hub with the default debounce that is not watching a
-// cluster yet. Call Watch for each cluster ClusterSight connects to; subscribers
+// cluster yet. Call Watch for each cluster K-Vista connects to; subscribers
 // stay subscribed across cluster switches.
 func New(log *slog.Logger) *Hub { return newHub(100*time.Millisecond, log) }
 

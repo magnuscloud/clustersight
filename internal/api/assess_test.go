@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/clustersight/internal/assess"
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/fleet"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/rca"
+	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/fleet"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/rca"
 )
 
 type assessEngine struct{ rca.Engine }
@@ -21,7 +21,7 @@ func (e assessEngine) Assess(ctx context.Context, o assess.Options) (*assess.Rep
 }
 
 func (e assessEngine) Fleet(ctx context.Context, scan bool) (*fleet.Overview, error) {
-	c := []fleet.Cluster{{Context: "clustersight-demo", Active: true}}
+	c := []fleet.Cluster{{Context: "kvista-demo", Active: true}}
 	fleet.ScanAll(ctx, c, []fleet.Open{func(context.Context) (*inspect.Inspector, func(), error) { return e.Inspector, nil, nil }}, 1, 0)
 	o := fleet.Summarise(c)
 	o.Scanning = scan
@@ -65,8 +65,8 @@ func TestAssessmentReports(t *testing.T) {
 	h := assessServer()
 	md := do(t, h, http.MethodGet, "/api/v1/report?format=md&scope=assessment&area=security")
 	body := md.Body.String()
-	if md.Code != http.StatusOK || !strings.Contains(md.Header().Get("Content-Disposition"), "clustersight-assessment-security-clustersight-demo-") ||
-		!strings.Contains(body, "# ClusterSight security and rbac assessment") || !strings.Contains(body, "SEC-01") || strings.Contains(body, "NET-01") {
+	if md.Code != http.StatusOK || !strings.Contains(md.Header().Get("Content-Disposition"), "kvista-assessment-security-kvista-demo-") ||
+		!strings.Contains(body, "# K-Vista security and rbac assessment") || !strings.Contains(body, "SEC-01") || strings.Contains(body, "NET-01") {
 		t.Fatalf("assessment md: %d %v\n%.600s", md.Code, md.Header(), body)
 	}
 	full := do(t, h, http.MethodGet, "/api/v1/report?format=md").Body.String()

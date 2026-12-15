@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/magnuscloud/clustersight/internal/finops"
+	"github.com/magnuscloud/kvista/internal/finops"
 )
 
 func usd(v float64) string {
@@ -31,8 +31,8 @@ func pct(v float64) string {
 
 // FinOpsDoc builds the cost and savings report.
 func FinOpsDoc(f *finops.Report) *Doc {
-	d := &Doc{Title: "ClusterSight FinOps report"}
-	d.h(1, "ClusterSight FinOps report: "+dash(f.Context))
+	d := &Doc{Title: "K-Vista FinOps report"}
+	d.h(1, "K-Vista FinOps report: "+dash(f.Context))
 	d.p(fmt.Sprintf("Generated %s · %s %s · monthly estimates in %s from list prices", stamp(f.GeneratedAt), strings.ToUpper(dash(f.Provider)), dash(f.Region), f.Currency))
 	d.quote(finops.Disclaimer, "unknown")
 
@@ -110,7 +110,7 @@ func FinOpsDoc(f *finops.Report) *Doc {
 	for _, n := range f.Notes {
 		d.li(0, n)
 	}
-	d.p("ClusterSight reads the cluster only (GET/LIST) and public price lists. Each opportunity is a deterministic rule over the numbers cited; no AI model was used.")
+	d.p("K-Vista reads the cluster only (GET/LIST) and public price lists. Each opportunity is a deterministic rule over the numbers cited; no AI model was used.")
 	return d
 }
 

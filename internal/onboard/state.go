@@ -1,13 +1,13 @@
-// Package onboard connects ClusterSight to Amazon EKS clusters through AWS IAM
+// Package onboard connects K-Vista to Amazon EKS clusters through AWS IAM
 // Identity Center (SSO): sign in once, list the AWS accounts and roles the
 // user can use, discover the EKS clusters (and bastion hosts for private
 // clusters) across those accounts and regions, then write kubeconfig
-// contexts so ClusterSight (and kubectl) can connect.
+// contexts so K-Vista (and kubectl) can connect.
 //
 // Every AWS call made here is read-only (list and describe calls, plus SSO
 // role credentials). Nothing here writes to a cluster.
 //
-// Files (all under the ClusterSight home, ~/.clustersight by default, never in the repo):
+// Files (all under the K-Vista home, ~/.kvista by default, never in the repo):
 //
 //	aws/config       generated AWS CLI config: one sso-session and one profile per account/role
 //	aws/setup.json   start URL, chosen roles, discovered accounts and clusters (no secrets)
@@ -15,7 +15,7 @@
 //
 // The SSO access token is cached where the AWS CLI caches it
 // (~/.aws/sso/cache/<sha1 of the session name>.json), so one sign-in serves
-// ClusterSight, `aws eks get-token` and `aws ssm start-session`. The user's own
+// K-Vista, `aws eks get-token` and `aws ssm start-session`. The user's own
 // ~/.aws/config and ~/.kube/config are never read or changed.
 package onboard
 
@@ -27,24 +27,24 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/apphome"
+	"github.com/magnuscloud/kvista/internal/apphome"
 )
 
-// SessionName names the AWS CLI sso-session ClusterSight uses, so its cached token
+// SessionName names the AWS CLI sso-session K-Vista uses, so its cached token
 // stays separate from any session the user set up themselves.
-const SessionName = "clustersight"
+const SessionName = "kvista"
 
-// Paths are the files ClusterSight keeps for onboarding.
+// Paths are the files K-Vista keeps for onboarding.
 type Paths struct {
-	Home      string // ~/.clustersight
-	AWSConfig string // ~/.clustersight/aws/config
+	Home      string // ~/.kvista
+	AWSConfig string // ~/.kvista/aws/config
 	// AWSCredentials holds pasted STS keys (0600, never in the repo).
-	AWSCredentials string // ~/.clustersight/aws/credentials
-	State          string // ~/.clustersight/aws/setup.json
-	Kubeconfig     string // ~/.clustersight/kubeconfig
+	AWSCredentials string // ~/.kvista/aws/credentials
+	State          string // ~/.kvista/aws/setup.json
+	Kubeconfig     string // ~/.kvista/kubeconfig
 }
 
-// DefaultHome is $CLUSTERSIGHT_HOME, or ~/.clustersight (or the old
+// DefaultHome is $KVISTA_HOME, or ~/.kvista (or the old
 // ~/.kurix folder when that is the one that exists; see apphome).
 func DefaultHome() (string, error) {
 	return apphome.Dir()
@@ -62,7 +62,7 @@ func PathsIn(home string) Paths {
 }
 
 // DefaultPaths returns the paths under DefaultHome. The first call also
-// renames Kurix-era names in those files (see UpgradeLegacy).
+// renames ClusterSight- and Kurix-era names in those files (see UpgradeLegacy).
 func DefaultPaths() (Paths, error) {
 	h, err := DefaultHome()
 	if err != nil {
@@ -90,7 +90,7 @@ type Account struct {
 	Role string `json:"role,omitempty"`
 	// Skip leaves the account out of discovery.
 	Skip bool `json:"skip,omitempty"`
-	// Auth is how ClusterSight signs in to the account: "" for SSO, or AuthSTS
+	// Auth is how K-Vista signs in to the account: "" for SSO, or AuthSTS
 	// for pasted credentials (then Identity and Expires describe them).
 	Auth     string     `json:"auth,omitempty"`
 	Identity string     `json:"identity,omitempty"`
@@ -103,7 +103,7 @@ const AuthSTS = "sts"
 // UsesSSO reports whether the account needs the SSO sign-in.
 func (a Account) UsesSSO() bool { return a.Auth != AuthSTS }
 
-// Access says how ClusterSight reaches a cluster's API server.
+// Access says how K-Vista reaches a cluster's API server.
 const (
 	AccessDirect      = "direct"      // the endpoint is reachable from this machine
 	AccessSSM         = "ssm"         // SSM port forward through a bastion host
@@ -152,7 +152,7 @@ type Cluster struct {
 	// or the role may not list access entries).
 	AccessEntry string    `json:"accessEntry,omitempty"`
 	Bastions    []Bastion `json:"bastions,omitempty"`
-	// Recommended is the access ClusterSight suggests from what it found.
+	// Recommended is the access K-Vista suggests from what it found.
 	Recommended string   `json:"recommended"`
 	Notes       []string `json:"notes,omitempty"`
 

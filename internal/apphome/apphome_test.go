@@ -11,28 +11,39 @@ func TestInPrefersNewFolder(t *testing.T) {
 	if got := in(u); got != filepath.Join(u, DirName) {
 		t.Fatalf("empty home: got %s", got)
 	}
-	if err := os.Mkdir(filepath.Join(u, LegacyDirName), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(u, ".kurix"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if got := in(u); got != filepath.Join(u, LegacyDirName) {
-		t.Fatalf("only legacy folder: got %s", got)
+	if got := in(u); got != filepath.Join(u, ".kurix") {
+		t.Fatalf("only kurix folder: got %s", got)
+	}
+	if err := os.Mkdir(filepath.Join(u, ".clustersight"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := in(u); got != filepath.Join(u, ".clustersight") {
+		t.Fatalf("clustersight and kurix folders: got %s", got)
 	}
 	if err := os.Mkdir(filepath.Join(u, DirName), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if got := in(u); got != filepath.Join(u, DirName) {
-		t.Fatalf("both folders: got %s", got)
+		t.Fatalf("all folders: got %s", got)
 	}
 }
 
 func TestDirEnv(t *testing.T) {
 	t.Setenv(EnvVar, "")
-	t.Setenv(LegacyEnvVar, "/old")
+	t.Setenv("CLUSTERSIGHT_HOME", "")
+	t.Setenv("KURIX_HOME", "/oldest")
+	if got, _ := Dir(); got != "/oldest" {
+		t.Fatalf("KURIX_HOME: got %s", got)
+	}
+	t.Setenv("CLUSTERSIGHT_HOME", "/old")
 	if got, _ := Dir(); got != "/old" {
-		t.Fatalf("legacy env: got %s", got)
+		t.Fatalf("CLUSTERSIGHT_HOME: got %s", got)
 	}
 	t.Setenv(EnvVar, "/new")
 	if got, _ := Dir(); got != "/new" {
-		t.Fatalf("env: got %s", got)
+		t.Fatalf("KVISTA_HOME: got %s", got)
 	}
 }

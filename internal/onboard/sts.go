@@ -15,15 +15,15 @@ import (
 )
 
 // Pasted STS credentials are the second way to sign in: the user pastes the
-// temporary keys their AWS access portal (or `aws sts ...`) shows, ClusterSight
+// temporary keys their AWS access portal (or `aws sts ...`) shows, K-Vista
 // checks them with sts:GetCallerIdentity and keeps them in its own
-// credentials file (~/.clustersight/aws/credentials, readable only by the user,
+// credentials file (~/.kvista/aws/credentials, readable only by the user,
 // never in the repo). The account then works like an SSO account: it is
 // scanned by discovery and gets kubeconfig contexts, through a profile that
 // reads those keys.
 
-// STSRole is the role name ClusterSight records for accounts signed in with pasted
-// credentials; it makes their profile clustersight-<account>-sts.
+// STSRole is the role name K-Vista records for accounts signed in with pasted
+// credentials; it makes their profile kvista-<account>-sts.
 const STSRole = "sts"
 
 // STSCredentials are pasted temporary (or long-term) AWS keys.
@@ -45,12 +45,12 @@ func (c STSCredentials) Provider() aws.CredentialsProvider {
 			return aws.Credentials{}, ErrSTSExpired
 		}
 		return aws.Credentials{AccessKeyID: c.AccessKeyID, SecretAccessKey: c.SecretAccessKey, SessionToken: c.SessionToken,
-			Source: "ClusterSightPastedSTS", CanExpire: !c.Expires.IsZero(), Expires: c.Expires}, nil
+			Source: "KVistaPastedSTS", CanExpire: !c.Expires.IsZero(), Expires: c.Expires}, nil
 	})
 }
 
 // ErrSTSExpired means pasted credentials have run out.
-var ErrSTSExpired = errors.New("the pasted AWS credentials have expired: paste fresh ones in Connect AWS (or run `clustersight aws sts`)")
+var ErrSTSExpired = errors.New("the pasted AWS credentials have expired: paste fresh ones in Connect AWS (or run `kvista aws sts`)")
 
 var (
 	stsLineRE = regexp.MustCompile(`(?i)^\s*(?:\$env:|export\s+|set\s+)?"?(aws_access_key_id|aws_secret_access_key|aws_session_token|aws_security_token|aws_region|aws_default_region|region|aws_credential_expiration|expiration)"?\s*[=:]\s*["']?([^"'\s;,]+)["']?`)
@@ -179,7 +179,7 @@ func STSAccount(id Identity, name string, c STSCredentials) Account {
 	return a
 }
 
-// ---- the ClusterSight credentials file ------------------------------------------
+// ---- the K-Vista credentials file ------------------------------------------
 
 func readCredentials(p Paths) (map[string]map[string]string, error) {
 	b, err := os.ReadFile(p.AWSCredentials)
@@ -216,7 +216,7 @@ func writeCredentials(p Paths, profiles map[string]map[string]string) error {
 		return err
 	}
 	var b strings.Builder
-	b.WriteString("# Written by ClusterSight for pasted AWS credentials. Readable only by you; never commit or share it.\n")
+	b.WriteString("# Written by K-Vista for pasted AWS credentials. Readable only by you; never commit or share it.\n")
 	names := make([]string, 0, len(profiles))
 	for n := range profiles {
 		names = append(names, n)
@@ -236,7 +236,7 @@ func writeCredentials(p Paths, profiles map[string]map[string]string) error {
 	return writeFileAtomic(p.AWSCredentials, []byte(b.String()))
 }
 
-// SaveSTS stores credentials for an account's clustersight-<account>-sts profile.
+// SaveSTS stores credentials for an account's kvista-<account>-sts profile.
 func SaveSTS(p Paths, accountID string, c STSCredentials) error {
 	all, err := readCredentials(p)
 	if err != nil {

@@ -1,4 +1,4 @@
-// Tests for the clustersight.cjs launcher. Run: node --test test/launcher.test.cjs
+// Tests for the kvista.cjs launcher. Run: node --test test/launcher.test.cjs
 "use strict";
 
 const test = require("node:test");
@@ -6,7 +6,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { parseUiArgs, needsBuild, npmCommand, DEFAULT_PORT } = require("../clustersight.cjs");
+const { parseUiArgs, needsBuild, npmCommand, DEFAULT_PORT } = require("../kvista.cjs");
 
 test("ui defaults", () => {
   assert.deepStrictEqual(parseUiArgs([]), { port: DEFAULT_PORT, browser: true, verbose: false, passthrough: [] });
@@ -30,10 +30,10 @@ test("ui rejects bad input", () => {
 });
 
 test("needsBuild compares binary age with sources", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "clustersight-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "kvista-"));
   fs.mkdirSync(path.join(root, "internal"));
   const src = path.join(root, "internal", "a.go");
-  const bin = path.join(root, "clustersight");
+  const bin = path.join(root, "kvista");
   fs.writeFileSync(src, "package a");
   assert.strictEqual(needsBuild(root, bin), true, "missing binary");
 

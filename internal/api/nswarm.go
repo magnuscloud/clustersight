@@ -14,7 +14,7 @@ import (
 var nsSections = []string{"config", "network", "storage", "access", "usage"}
 
 // namespaceRefresh is how often the saved namespace details are refreshed
-// while ClusterSight stays connected to the same cluster.
+// while K-Vista stays connected to the same cluster.
 const namespaceRefresh = 10 * time.Minute
 
 // SnapshotNamespaces keeps every namespace's detail, with all its tabs,

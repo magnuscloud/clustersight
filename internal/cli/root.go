@@ -1,4 +1,4 @@
-// Package cli implements the clustersight command-line interface.
+// Package cli implements the kvista command-line interface.
 package cli
 
 import (
@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/clustersight/internal/connect"
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/kube"
-	"github.com/magnuscloud/clustersight/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/connect"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/kube"
+	"github.com/magnuscloud/kvista/internal/onboard"
 )
 
 // globalOptions are flags shared by every subcommand.
@@ -30,16 +30,16 @@ type globalOptions struct {
 func NewRootCommand() *cobra.Command {
 	g := &globalOptions{}
 	root := &cobra.Command{
-		Use:   "clustersight",
-		Short: "ClusterSight: Intelligent Kubernetes Operations",
-		Long: `ClusterSight connects to a Kubernetes cluster, assesses its health and helps
+		Use:   "kvista",
+		Short: "K-Vista: Intelligent Kubernetes Operations",
+		Long: `K-Vista connects to a Kubernetes cluster, assesses its health and helps
 engineers find the root cause of operational problems.
 
-Phase 1 is strictly read-only: ClusterSight never modifies your cluster.`,
+Phase 1 is strictly read-only: K-Vista never modifies your cluster.`,
 		SilenceUsage: true,
 	}
 	pf := root.PersistentFlags()
-	pf.StringVar(&g.kubeconfig, "kubeconfig", "", "path to kubeconfig (defaults to $KUBECONFIG or ~/.kube/config, plus ~/.clustersight/kubeconfig)")
+	pf.StringVar(&g.kubeconfig, "kubeconfig", "", "path to kubeconfig (defaults to $KUBECONFIG or ~/.kube/config, plus ~/.kvista/kubeconfig)")
 	pf.StringVar(&g.context, "context", "", "kubeconfig context to use")
 	pf.StringVarP(&g.output, "output", "o", "table", "output format: table or json")
 	pf.DurationVar(&g.timeout, "timeout", 30*time.Second, "timeout for cluster requests")
@@ -75,7 +75,7 @@ func demoClient() *kube.Client {
 }
 
 // inspector connects to the cluster selected by the global flags,
-// including contexts written by `clustersight aws configure` (opening their SSM
+// including contexts written by `kvista aws configure` (opening their SSM
 // tunnel when they need one). Call closeConn when done.
 func (g *globalOptions) inspector() (*inspect.Inspector, error) {
 	if g.demo {

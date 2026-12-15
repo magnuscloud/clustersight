@@ -18,13 +18,13 @@ RUN go mod download
 COPY . .
 COPY --from=ui /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 go build -trimpath \
-    -ldflags "-s -w -X github.com/magnuscloud/clustersight/internal/version.Version=${VERSION} -X github.com/magnuscloud/clustersight/internal/version.Commit=${COMMIT}" \
-    -o /out/clustersight ./cmd/clustersight
+    -ldflags "-s -w -X github.com/magnuscloud/kvista/internal/version.Version=${VERSION} -X github.com/magnuscloud/kvista/internal/version.Commit=${COMMIT}" \
+    -o /out/kvista ./cmd/kvista
 
 # ---- Runtime -----------------------------------------------------------------
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/clustersight /usr/local/bin/clustersight
+COPY --from=build /out/kvista /usr/local/bin/kvista
 USER 65532:65532
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/clustersight"]
+ENTRYPOINT ["/usr/local/bin/kvista"]
 CMD ["serve", "--addr", "0.0.0.0:8080"]

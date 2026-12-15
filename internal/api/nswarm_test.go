@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 type nsStub struct{ Inspector }

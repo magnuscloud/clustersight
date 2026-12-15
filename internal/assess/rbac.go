@@ -94,7 +94,7 @@ func quoteEmpty(l []string) []string {
 
 var everyone = map[string]bool{"system:anonymous": true, "system:unauthenticated": true, "system:authenticated": true}
 
-// subjects returns the binding's subjects ClusterSight should judge, and the
+// subjects returns the binding's subjects K-Vista should judge, and the
 // "everyone" groups among them.
 func (a *run) subjects(l []rbacv1.Subject) (judged, all []string) {
 	for _, s := range l {

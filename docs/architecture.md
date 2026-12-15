@@ -1,4 +1,4 @@
-# ClusterSight architecture
+# K-Vista architecture
 
 This document describes how the code is organised and the decisions that later phases build on.
 
@@ -6,7 +6,7 @@ This document describes how the code is organised and the decisions that later p
 
 The CLI and the web UI share the same engine (`internal/inspect`). The CLI calls it in-process; the UI calls it through the HTTP API (`internal/api`). This keeps behaviour identical across interfaces: a pod the CLI reports as `Critical` is `Critical` in the UI too.
 
-`clustersight serve` embeds the compiled UI (`web/dist`) into the binary with `go:embed`, so a release is a single file with no runtime dependencies.
+`kvista serve` embeds the compiled UI (`web/dist`) into the binary with `go:embed`, so a release is a single file with no runtime dependencies.
 
 ## Engine (`internal/inspect`)
 
@@ -45,7 +45,7 @@ Each `Finding` carries its Warning events as evidence. Findings about workloads 
 - **Security and RBAC** (`security.go`, `rbac.go`): privileged containers, host namespaces, hostPath (High for `/`, system paths and runtime sockets), dangerous capabilities, `runAsUser: 0`, non-root not enforced, the Restricted baseline (no privilege escalation, drop ALL, read-only root, seccomp), workloads whose ServiceAccount is bound to cluster-admin, cluster-admin and wildcard grants, cluster-wide Secret read, escalate/bind/impersonate, and bindings to anonymous or all users.
 - **Configuration** (`config.go`): missing requests and memory limits (unless a LimitRange supplies defaults), Service backends without a readiness probe, mutable image tags, namespaces without a ResourceQuota, quotas at 90% or 100%, and namespaces without a Pod Security Admission `enforce` level.
 
-Workload checks run once per controller template (Deployment, StatefulSet, DaemonSet, CronJob, standalone Job, unowned Pod), not per pod. System namespaces (`kube-*`, `*-system`) and platform RBAC (`system:`, `eks:`, `aks-` and bootstrap-labelled roles) are left out unless `IncludeSystem` is set, so a managed cluster's own add-ons do not drown the application findings. Every finding carries the check, severity, the object, a sentence in words, evidence (field paths and values, matching objects, events), a suggested fix and, where useful, a kubectl command; nothing is applied. A list ClusterSight may not read marks the checks that need it as skipped instead of passed.
+Workload checks run once per controller template (Deployment, StatefulSet, DaemonSet, CronJob, standalone Job, unowned Pod), not per pod. System namespaces (`kube-*`, `*-system`) and platform RBAC (`system:`, `eks:`, `aks-` and bootstrap-labelled roles) are left out unless `IncludeSystem` is set, so a managed cluster's own add-ons do not drown the application findings. Every finding carries the check, severity, the object, a sentence in words, evidence (field paths and values, matching objects, events), a suggested fix and, where useful, a kubectl command; nothing is applied. A list K-Vista may not read marks the checks that need it as skipped instead of passed.
 
 ## Multi-cluster view (`internal/fleet`)
 
@@ -54,26 +54,26 @@ Workload checks run once per controller template (Deployment, StatefulSet, Daemo
 ## API (`internal/api`)
 
 - Go 1.22+ `net/http` routing with method patterns (`GET /api/v1/...`).
-- A `readOnly` middleware rejects every non-GET/HEAD request with `405`, except `POST` to the local setup API when it is mounted (it writes ClusterSight's own files, never a cluster). Write endpoints in later phases will be added behind an approval workflow, not by relaxing this guard.
+- A `readOnly` middleware rejects every non-GET/HEAD request with `405`, except `POST` to the local setup API when it is mounted (it writes K-Vista's own files, never a cluster). Write endpoints in later phases will be added behind an approval workflow, not by relaxing this guard.
 - Each request gets a 30-second timeout; engine errors map to `502`, timeouts to `504`.
 - Unknown `/api/*` paths return JSON `404`; other paths fall back to the SPA's `index.html`.
 
 ## Live updates (`internal/live`)
 
-`clustersight serve` starts shared informers for nodes, pods, deployments and events. Their handlers record which kinds changed; a 500 ms debounce turns bursts (such as a rollout) into one notification. `GET /api/v1/watch` streams these as Server-Sent Events (`event: change`, `data: {"kinds":["pods"]}`) with a heartbeat every 20 s. The stream carries no cluster data: views re-fetch through the normal read endpoints, so there is one code path for what the UI shows. The UI subscribes once (`web/src/lib/live.tsx`), re-fetches views whose kinds changed, highlights rows whose status signature changed, and falls back to polling when the stream is down.
+`kvista serve` starts shared informers for nodes, pods, deployments and events. Their handlers record which kinds changed; a 500 ms debounce turns bursts (such as a rollout) into one notification. `GET /api/v1/watch` streams these as Server-Sent Events (`event: change`, `data: {"kinds":["pods"]}`) with a heartbeat every 20 s. The stream carries no cluster data: views re-fetch through the normal read endpoints, so there is one code path for what the UI shows. The UI subscribes once (`web/src/lib/live.tsx`), re-fetches views whose kinds changed, highlights rows whose status signature changed, and falls back to polling when the stream is down.
 
 ## Cluster access (`internal/kube`)
 
-Standard kubeconfig loading rules (`--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`) with an optional `--context`, falling back to the in-cluster service account. Client-side rate limits (20 QPS, burst 40) keep ClusterSight from adding load to a cluster that may already be struggling.
+Standard kubeconfig loading rules (`--kubeconfig`, `$KUBECONFIG`, `~/.kube/config`) with an optional `--context`, falling back to the in-cluster service account. Client-side rate limits (20 QPS, burst 40) keep K-Vista from adding load to a cluster that may already be struggling.
 
 ## AWS onboarding (`internal/onboard`, `internal/connect`, `internal/setupapi`)
 
-ClusterSight can build cluster access from an AWS SSO sign-in, following Wayfinder's approach (isolated AWS config, `aws eks get-token` in the kubeconfig, SSM port forwarding through a bastion, no keys):
+K-Vista can build cluster access from an AWS SSO sign-in, following Wayfinder's approach (isolated AWS config, `aws eks get-token` in the kubeconfig, SSM port forwarding through a bastion, no keys):
 
-- **Sign-in** uses the IAM Identity Center device authorization flow (`ssooidc` RegisterClient, StartDeviceAuthorization, CreateToken). The token is cached in the AWS CLI's format and place (`~/.aws/sso/cache/<sha1("clustersight")>.json`), so `aws eks get-token` and `aws ssm start-session` reuse the same sign-in, and it is refreshed with its refresh token.
+- **Sign-in** uses the IAM Identity Center device authorization flow (`ssooidc` RegisterClient, StartDeviceAuthorization, CreateToken). The token is cached in the AWS CLI's format and place (`~/.aws/sso/cache/<sha1("kvista")>.json`), so `aws eks get-token` and `aws ssm start-session` reuse the same sign-in, and it is refreshed with its refresh token.
 - **Accounts and roles** come from `sso:ListAccounts` and `sso:ListAccountRoles`. Role credentials (`sso:GetRoleCredentials`) are held in memory only. AWS clients are built by hand, never from `~/.aws` or environment credentials.
 - **Discovery** runs a bounded worker pool (6 accounts x 6 regions): `ec2:DescribeRegions` for the enabled regions, `eks:ListClusters` and `DescribeCluster`, `eks:ListAccessEntries` to check the SSO role is mapped, and for private endpoints `ec2:DescribeInstances` and `ssm:DescribeInstanceInformation` to rank bastion hosts. Errors in one account or region are reported, not fatal.
-- **Configure** writes `~/.clustersight/aws/config` (sso-session plus one profile per account and role) and `~/.clustersight/kubeconfig` (exec plugin `aws eks get-token` with `AWS_CONFIG_FILE`/`AWS_PROFILE`; SSM clusters point at `127.0.0.1:<port>` with `tls-server-name`).
+- **Configure** writes `~/.kvista/aws/config` (sso-session plus one profile per account and role) and `~/.kvista/kubeconfig` (exec plugin `aws eks get-token` with `AWS_CONFIG_FILE`/`AWS_PROFILE`; SSM clusters point at `127.0.0.1:<port>` with `tls-server-name`).
 - **`connect.Manager`** implements the API's `Inspector` by delegating to the current cluster. `Use(context)` opens the SSM tunnel when the context needs one, probes the API server, and only then swaps, so a failed switch keeps the working connection. A dropped tunnel is reopened on the next request.
 - **`setupapi`** exposes this to the UI under `/api/v1/setup/`, mounted only on loopback listeners, with Host, header and Origin checks. Long steps (sign-in approval, discovery) run in the background and the UI polls their status.
 

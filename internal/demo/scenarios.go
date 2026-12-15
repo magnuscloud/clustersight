@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 // scenario gives a demo app a rollout history: change turns the previous
@@ -149,7 +149,7 @@ func extraObjects(now time.Time) []runtime.Object {
 	}
 	checkoutDB := db.DeepCopy()
 	checkoutDB.Name, checkoutDB.Spec.Selector = "checkout-db", map[string]string{"app": "checkout-db"}
-	// Values are placeholders; ClusterSight reads only the key names.
+	// Values are placeholders; K-Vista reads only the key names.
 	secret := func(name string, keys ...string) *corev1.Secret {
 		s := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: "application-dev", Name: name}, Data: map[string][]byte{}}
 		for _, k := range keys {

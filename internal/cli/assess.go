@@ -9,14 +9,14 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/clustersight/internal/assess"
-	"github.com/magnuscloud/clustersight/internal/connect"
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/finops"
-	"github.com/magnuscloud/clustersight/internal/fleet"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/onboard"
-	"github.com/magnuscloud/clustersight/internal/rca"
+	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/kvista/internal/connect"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/kvista/internal/fleet"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/rca"
 )
 
 func assessFlags(area string, system bool) (assess.Options, error) {
@@ -34,14 +34,14 @@ func newAssessCommand(g *globalOptions) *cobra.Command {
 	cmd := readCommand(g, &cobra.Command{
 		Use:   "assess",
 		Short: "Assess networking, security and configuration (read-only)",
-		Long: `Run ClusterSight's networking (Services, endpoints, DNS, Ingress, NetworkPolicy),
+		Long: `Run K-Vista's networking (Services, endpoints, DNS, Ingress, NetworkPolicy),
 security (privileged and root containers, host access, RBAC) and
 configuration (requests and limits, probes, quotas, Pod Security) checks.
 Every finding cites the fields or events it is based on.
 
 Examples:
-  clustersight assess
-  clustersight assess --area security -o json`,
+  kvista assess
+  kvista assess --area security -o json`,
 		Args: cobra.NoArgs,
 	}, func(cmd *cobra.Command, in *inspect.Inspector) (any, error) {
 		o, err := assessFlags(area, system)
@@ -82,8 +82,8 @@ func newClustersCommand(g *globalOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "clusters",
 		Short: "Scan every kubeconfig context: health and assessment side by side",
-		Long: `Read every context ClusterSight can reach (including AWS contexts written by
-clustersight aws configure, opening their SSM tunnel for the scan) and summarise
+		Long: `Read every context K-Vista can reach (including AWS contexts written by
+kvista aws configure, opening their SSM tunnel for the scan) and summarise
 health and assessment findings per cluster. Read-only.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

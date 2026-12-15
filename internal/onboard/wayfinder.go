@@ -11,7 +11,7 @@ import (
 
 // Wayfinder is a sibling tool whose client files (~/.wayfinder/clients/*.yaml)
 // already say how an engineer signs in to a client's AWS org and which bastion
-// host reaches each account's private clusters. ClusterSight reads those files, never
+// host reaches each account's private clusters. K-Vista reads those files, never
 // writes them, so one description of the org serves both tools.
 
 // WFAccount is an account entry of a Wayfinder client file.
@@ -45,7 +45,7 @@ type wfClient struct {
 	Resources []wfResource `json:"resources"`
 }
 
-// WayfinderHints is what ClusterSight learned from the Wayfinder client files.
+// WayfinderHints is what K-Vista learned from the Wayfinder client files.
 type WayfinderHints struct {
 	Files    []string
 	SSO      SSOConfig

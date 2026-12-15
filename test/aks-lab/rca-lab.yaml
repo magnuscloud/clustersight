@@ -1,5 +1,5 @@
-# Real-cluster fixtures for ClusterSight root-cause analysis. Each workload starts
-# healthy; rca-lab.sh then breaks it with a rollout, so ClusterSight sees a
+# Real-cluster fixtures for K-Vista root-cause analysis. Each workload starts
+# healthy; rca-lab.sh then breaks it with a rollout, so K-Vista sees a
 # revision history like a real incident. Test-only: delete the namespace
 # (or the whole test cluster) afterwards.
 apiVersion: v1

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/finops"
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 func demoInspector() *inspect.Inspector {

@@ -55,7 +55,7 @@ func TestEKSTokenIsCached(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := PathsIn(filepath.Join(dir, "home"))
-	env := []string{"AWS_PROFILE=clustersight-1-sts", "PATH=" + os.Getenv("PATH")}
+	env := []string{"AWS_PROFILE=kvista-1-sts", "PATH=" + os.Getenv("PATH")}
 	for i := 0; i < 3; i++ {
 		out, err := EKSToken(context.Background(), p, fake, "c", "us-east-1", env, nil)
 		if err != nil || !strings.Contains(string(out), "k8s-aws-v1.abc") {
@@ -85,16 +85,16 @@ func TestEKSTokenIsCached(t *testing.T) {
 	}
 }
 
-func TestKubeconfigUsesClusterSightTokenCache(t *testing.T) {
+func TestKubeconfigUsesKVistaTokenCache(t *testing.T) {
 	p := PathsIn(t.TempDir())
 	st := &State{Accounts: []Account{{ID: "1", Name: "s", Role: STSRole, Auth: AuthSTS}}, Clusters: []Cluster{{
 		ID: "1/us-east-1/c", AccountID: "1", AccountName: "s", Role: STSRole, Region: "us-east-1", Name: "c",
 		Endpoint: "https://x.eks.amazonaws.com", CAData: caData, Recommended: AccessDirect}}}
-	if _, err := Configure(p, st, []Selection{{ID: "1/us-east-1/c"}}, Tools{AWS: "/bin/aws", ClusterSight: "/opt/clustersight"}); err != nil {
+	if _, err := Configure(p, st, []Selection{{ID: "1/us-east-1/c"}}, Tools{AWS: "/bin/aws", KVista: "/opt/kvista"}); err != nil {
 		t.Fatal(err)
 	}
 	kc, _ := os.ReadFile(p.Kubeconfig)
-	for _, want := range []string{"command: /opt/clustersight", "- token", "- --aws", "- /bin/aws", "- --cluster-name"} {
+	for _, want := range []string{"command: /opt/kvista", "- token", "- --aws", "- /bin/aws", "- --cluster-name"} {
 		if !strings.Contains(string(kc), want) {
 			t.Errorf("kubeconfig misses %q:\n%s", want, kc)
 		}

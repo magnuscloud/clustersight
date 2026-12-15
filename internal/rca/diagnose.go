@@ -10,7 +10,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 // Options tune a diagnosis.
@@ -158,7 +158,7 @@ func Diagnose(ctx context.Context, src Source, t Target, o Options) (*Report, er
 	runRules(rep, w)
 	if len(rep.Causes) == 0 {
 		rep.Verdict = VerdictUnknown
-		rep.Summary = "No rule matched the evidence, so the cause is unknown. ClusterSight does not guess: review the error lines and events below."
+		rep.Summary = "No rule matched the evidence, so the cause is unknown. K-Vista does not guess: review the error lines and events below."
 	} else {
 		rep.Verdict = VerdictFound
 		top := rep.Causes[0]

@@ -62,7 +62,7 @@ func TunnelArgs(c Cluster) []string {
 }
 
 // AWSEnv is the environment for AWS CLI calls on a cluster's behalf: the
-// ClusterSight AWS config and profile, and none of the shell's own credentials.
+// K-Vista AWS config and profile, and none of the shell's own credentials.
 func AWSEnv(base []string, p Paths, c Cluster) []string {
 	drop := map[string]bool{"AWS_ACCESS_KEY_ID": true, "AWS_SECRET_ACCESS_KEY": true, "AWS_SESSION_TOKEN": true,
 		"AWS_SECURITY_TOKEN": true, "AWS_PROFILE": true, "AWS_DEFAULT_PROFILE": true, "AWS_CONFIG_FILE": true, "AWS_SHARED_CREDENTIALS_FILE": true,
@@ -115,7 +115,7 @@ func StartTunnel(ctx context.Context, p Paths, c Cluster) (*Tunnel, error) {
 		return nil, errors.New("the Session Manager plugin is needed for the SSM tunnel: " + installHint("session-manager-plugin"))
 	}
 	if !PortFree(c.LocalPort) {
-		// Maybe a tunnel from an earlier run (or `clustersight tunnel`) is still up.
+		// Maybe a tunnel from an earlier run (or `kvista tunnel`) is still up.
 		if dialable(c.LocalPort) {
 			return &Tunnel{Context: c.Context, Port: c.LocalPort, Bastion: c.Bastion}, nil
 		}
@@ -326,11 +326,11 @@ func ExplainTunnel(c Cluster, err error, tried []string) error {
 		if len(tried) > 1 {
 			list = strings.Join(tried, ", ")
 		}
-		return fmt.Errorf("%s is not allowed to open an SSM session on %s, the bastion ClusterSight found for %s, and no other bastion in its network worked either. Ask your AWS admin which instance you are meant to tunnel through, then tag it clustersight:bastion=true (or have them allow ssm:StartSession on it for %s) and scan again. Nothing was changed.", who, list, c.Name, who)
+		return fmt.Errorf("%s is not allowed to open an SSM session on %s, the bastion K-Vista found for %s, and no other bastion in its network worked either. Ask your AWS admin which instance you are meant to tunnel through, then tag it kvista:bastion=true (or have them allow ssm:StartSession on it for %s) and scan again. Nothing was changed.", who, list, c.Name, who)
 	case te.Offline():
-		return fmt.Errorf("the SSM agent on %s is not reachable, so %s cannot be tunnelled to. Check that the instance is running and has the SSM agent and its instance role, or tag another instance clustersight:bastion=true and scan again.", te.Bastion, c.Name)
+		return fmt.Errorf("the SSM agent on %s is not reachable, so %s cannot be tunnelled to. Check that the instance is running and has the SSM agent and its instance role, or tag another instance kvista:bastion=true and scan again.", te.Bastion, c.Name)
 	case te.Timeout:
-		return fmt.Errorf("the tunnel through %s did not open in time. The instance may not have a network path to %s; tag another instance in its VPC clustersight:bastion=true and scan again. AWS CLI said: %s", te.Bastion, c.Name, te.Output)
+		return fmt.Errorf("the tunnel through %s did not open in time. The instance may not have a network path to %s; tag another instance in its VPC kvista:bastion=true and scan again. AWS CLI said: %s", te.Bastion, c.Name, te.Output)
 	}
 	return err
 }

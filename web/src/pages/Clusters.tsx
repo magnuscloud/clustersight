@@ -9,7 +9,7 @@ import { age } from "../lib/format";
 import type { FleetCluster } from "../lib/types";
 import { useApi } from "../lib/useApi";
 
-/** Health and assessment side by side for every cluster ClusterSight can reach. */
+/** Health and assessment side by side for every cluster K-Vista can reach. */
 export function Clusters() {
   const [scanning, setScanning] = useState(false);
   const [open, setOpen] = useState<string>();
@@ -73,7 +73,7 @@ export function Clusters() {
   return (
     <Page
       title="Clusters"
-      subtitle="Your saved clusters, their connection and access, and health and findings across every cluster ClusterSight can reach"
+      subtitle="Your saved clusters, their connection and access, and health and findings across every cluster K-Vista can reach"
       loading={loading}
       error={error}
       refreshedAt={refreshedAt}

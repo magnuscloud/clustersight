@@ -28,7 +28,7 @@ type Snapshots struct {
 	mu  sync.Mutex
 }
 
-// snapshotMaxAge: older snapshots are deleted when ClusterSight starts.
+// snapshotMaxAge: older snapshots are deleted when K-Vista starts.
 const snapshotMaxAge = 14 * 24 * time.Hour
 
 // NewSnapshots uses dir, creating it, and removes stale files.
@@ -98,7 +98,7 @@ func WithSnapshots(s *Snapshots) Option { return func(sv *Server) { sv.snaps = s
 
 // CachedHeader tells the page that a response is saved data, and when it was
 // taken.
-const CachedHeader = "X-ClusterSight-Cached-At"
+const CachedHeader = "X-KVista-Cached-At"
 
 // snapWait is how long the live answer gets before a saved one is served.
 const snapWait = 350 * time.Millisecond

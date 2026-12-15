@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/apphome"
+	"github.com/magnuscloud/kvista/internal/apphome"
 )
 
 // Price is what one instance type costs per hour.
@@ -53,7 +53,7 @@ type cachedPrice struct {
 
 const priceTTL = 24 * time.Hour
 
-// DefaultPriceBook caches under $CLUSTERSIGHT_HOME.
+// DefaultPriceBook caches under $KVISTA_HOME.
 func DefaultPriceBook() *PriceBook {
 	home, _ := apphome.Dir()
 	pb := &PriceBook{HTTP: &http.Client{Timeout: 8 * time.Second}}
@@ -195,7 +195,7 @@ func (pb *PriceBook) Lookup(ctx context.Context, provider, region, typ string, v
 			return p
 		}
 	}
-	// The last live price ClusterSight saw beats the built-in table, however old.
+	// The last live price K-Vista saw beats the built-in table, however old.
 	if p, ok := pb.lastKnown(provider, region, typ); ok {
 		return p
 	}
@@ -313,7 +313,7 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 // ---- AWS Price List and Spot price history ------------------------------------
 
-// AWSPriceSource reads live AWS prices (read-only). ClusterSight's onboarding
+// AWSPriceSource reads live AWS prices (read-only). K-Vista's onboarding
 // package implements it with the person's existing AWS sign-in.
 type AWSPriceSource interface {
 	OnDemandHourly(ctx context.Context, region, instanceType string) (float64, error)

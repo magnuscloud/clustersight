@@ -3,7 +3,7 @@ package inspect
 import (
 	"context"
 	"fmt"
-	"github.com/magnuscloud/clustersight/internal/metrics"
+	"github.com/magnuscloud/kvista/internal/metrics"
 	"sort"
 	"strings"
 	"time"
@@ -13,7 +13,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/clustersight/internal/explore"
+	"github.com/magnuscloud/kvista/internal/explore"
 )
 
 // Inspector reads cluster state through a Kubernetes clientset.

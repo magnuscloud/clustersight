@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/magnuscloud/clustersight/internal/assess"
+	"github.com/magnuscloud/kvista/internal/assess"
 )
 
 // AssessmentDoc builds the networking, security and configuration report.
 func AssessmentDoc(a *assess.Report) *Doc {
-	d := &Doc{Title: "ClusterSight assessment report"}
-	title := "ClusterSight assessment"
+	d := &Doc{Title: "K-Vista assessment report"}
+	title := "K-Vista assessment"
 	if len(a.Areas) == 1 {
-		title = "ClusterSight " + strings.ToLower(a.Areas[0].Title) + " assessment"
+		title = "K-Vista " + strings.ToLower(a.Areas[0].Title) + " assessment"
 	}
 	d.h(1, title+": "+dash(a.Context))
 	assessBlocks(d, a, 2, true)
@@ -21,7 +21,7 @@ func AssessmentDoc(a *assess.Report) *Doc {
 }
 
 func assessFooter(d *Doc) {
-	d.p("ClusterSight reads the cluster only (GET/LIST). Each finding comes from a deterministic check against the fields and events cited; no AI model was used. Ingress TLS Secrets are checked for existence only; Secret values are never read.")
+	d.p("K-Vista reads the cluster only (GET/LIST). Each finding comes from a deterministic check against the fields and events cited; no AI model was used. Ingress TLS Secrets are checked for existence only; Secret values are never read.")
 }
 
 func sevTone(s assess.Severity) string {

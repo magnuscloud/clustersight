@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/magnuscloud/clustersight/internal/apphome"
+	"github.com/magnuscloud/kvista/internal/apphome"
 )
 
 // Settings are the person's per-cluster pricing choices.
@@ -18,7 +18,7 @@ type Settings struct {
 	// when no live Spot price is known. 0 uses the default for the provider.
 	SpotDiscountPercent float64 `json:"spotDiscountPercent"`
 	// PriceOverrides sets a list price per hour for an instance type, for
-	// regions or SKUs ClusterSight has no price for.
+	// regions or SKUs K-Vista has no price for.
 	PriceOverrides map[string]float64 `json:"priceOverrides,omitempty"`
 }
 
@@ -49,7 +49,7 @@ type Config struct {
 	mu   sync.Mutex
 }
 
-// DefaultConfig is $CLUSTERSIGHT_HOME/finops.json (default ~/.clustersight).
+// DefaultConfig is $KVISTA_HOME/finops.json (default ~/.kvista).
 func DefaultConfig() *Config {
 	home, err := apphome.Dir()
 	if err != nil {
@@ -58,7 +58,7 @@ func DefaultConfig() *Config {
 	return &Config{Path: filepath.Join(home, "finops.json")}
 }
 
-// ConfigIn returns the config under a ClusterSight home directory.
+// ConfigIn returns the config under a K-Vista home directory.
 func ConfigIn(home string) *Config { return &Config{Path: filepath.Join(home, "finops.json")} }
 
 func (c *Config) load() map[string]Settings {

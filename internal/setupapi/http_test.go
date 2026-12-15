@@ -16,9 +16,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssooidc"
 	oidctypes "github.com/aws/aws-sdk-go-v2/service/ssooidc/types"
 
-	"github.com/magnuscloud/clustersight/internal/connect"
-	"github.com/magnuscloud/clustersight/internal/kube"
-	"github.com/magnuscloud/clustersight/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/connect"
+	"github.com/magnuscloud/kvista/internal/kube"
+	"github.com/magnuscloud/kvista/internal/onboard"
 )
 
 type fakeOIDC struct{}
@@ -71,7 +71,7 @@ func request(h http.Handler, method, target, body string, hdr map[string]string)
 	return rec
 }
 
-var jsonHdr = map[string]string{"X-ClusterSight-Request": "1", "Content-Type": "application/json"}
+var jsonHdr = map[string]string{"X-KVista-Request": "1", "Content-Type": "application/json"}
 
 func TestLocalOnly(t *testing.T) {
 	h := newService(t).Handler()
@@ -85,12 +85,12 @@ func TestLocalOnly(t *testing.T) {
 	}
 
 	if rec := request(h, http.MethodPost, Prefix+"aws/logout", "{}", map[string]string{"Content-Type": "application/json"}); rec.Code != http.StatusForbidden {
-		t.Errorf("POST without X-ClusterSight-Request = %d", rec.Code)
+		t.Errorf("POST without X-KVista-Request = %d", rec.Code)
 	}
-	if rec := request(h, http.MethodPost, Prefix+"aws/logout", "{}", map[string]string{"X-ClusterSight-Request": "1", "Content-Type": "text/plain"}); rec.Code != http.StatusForbidden {
+	if rec := request(h, http.MethodPost, Prefix+"aws/logout", "{}", map[string]string{"X-KVista-Request": "1", "Content-Type": "text/plain"}); rec.Code != http.StatusForbidden {
 		t.Errorf("POST with a form content type = %d", rec.Code)
 	}
-	hdr := map[string]string{"X-ClusterSight-Request": "1", "Content-Type": "application/json", "Origin": "https://evil.example"}
+	hdr := map[string]string{"X-KVista-Request": "1", "Content-Type": "application/json", "Origin": "https://evil.example"}
 	if rec := request(h, http.MethodPost, Prefix+"aws/logout", "{}", hdr); rec.Code != http.StatusForbidden {
 		t.Errorf("cross-origin POST = %d", rec.Code)
 	}

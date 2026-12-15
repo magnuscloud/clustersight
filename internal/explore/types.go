@@ -1,4 +1,4 @@
-// Package explore is ClusterSight's read-only resource explorer: it lists any
+// Package explore is K-Vista's read-only resource explorer: it lists any
 // resource type the cluster serves (custom resources included), and
 // describes or dumps any single object, the way k9s and kubectl get, describe
 // and -o yaml do. Everything here only issues GET and LIST requests.

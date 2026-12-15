@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/assess"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/rca"
+	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/rca"
 )
 
 // Block is one element of a document.
@@ -48,14 +48,14 @@ func (d *Doc) table(header []string, rows [][]string) {
 	}
 }
 
-const readOnlyNote = "ClusterSight is read-only: these fixes are suggestions and were not applied."
+const readOnlyNote = "K-Vista is read-only: these fixes are suggestions and were not applied."
 
 // HealthDoc builds the cluster report: the health summary, its findings,
 // the root-cause analysis of each failing workload and, when a is not nil,
 // the networking, security and configuration assessment.
 func HealthDoc(h *inspect.ClusterHealth, rcas []*rca.Report, a *assess.Report) *Doc {
-	d := &Doc{Title: "ClusterSight health report"}
-	d.h(1, "ClusterSight health report: "+dash(h.Context))
+	d := &Doc{Title: "K-Vista health report"}
+	d.h(1, "K-Vista health report: "+dash(h.Context))
 	d.p(fmt.Sprintf("Generated %s · cluster %s · Kubernetes %s", stamp(h.GeneratedAt), dash(h.Server), dash(h.Version)))
 	d.quote(fmt.Sprintf("Overall status: %s, %d findings, %d diagnosed below.", h.Status, len(h.Findings), len(rcas)), tone(h.Status))
 
@@ -108,14 +108,14 @@ func HealthDoc(h *inspect.ClusterHealth, rcas []*rca.Report, a *assess.Report) *
 
 // RCADoc builds the report for one diagnosis.
 func RCADoc(r *rca.Report) *Doc {
-	d := &Doc{Title: "ClusterSight root-cause analysis"}
+	d := &Doc{Title: "K-Vista root-cause analysis"}
 	rcaBlocks(d, r, 1, true)
 	footer(d)
 	return d
 }
 
 func footer(d *Doc) {
-	d.p("ClusterSight reads the cluster only (GET/LIST). Secret values are never read; only the names of a Secret's keys appear in this report. The causes come from deterministic rules matched against the evidence shown; no AI model was used.")
+	d.p("K-Vista reads the cluster only (GET/LIST). Secret values are never read; only the names of a Secret's keys appear in this report. The causes come from deterministic rules matched against the evidence shown; no AI model was used.")
 }
 
 func verdict(r *rca.Report) string {
@@ -316,7 +316,7 @@ func rcaBlocks(d *Doc, r *rca.Report, level int, full bool) {
 		d.table([]string{"Kind", "Name", "State"}, rows)
 	}
 	if full && len(r.Checked) > 0 {
-		d.h(level+1, "What ClusterSight checked")
+		d.h(level+1, "What K-Vista checked")
 		for _, c := range r.Checked {
 			d.li(0, c)
 		}

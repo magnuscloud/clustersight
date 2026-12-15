@@ -1,10 +1,10 @@
-// Command clustersight is the ClusterSight CLI and API server.
+// Command kvista is the K-Vista CLI and API server.
 package main
 
 import (
 	"os"
 
-	"github.com/magnuscloud/clustersight/internal/cli"
+	"github.com/magnuscloud/kvista/internal/cli"
 )
 
 func main() {

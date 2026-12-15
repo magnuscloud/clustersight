@@ -1,4 +1,4 @@
-module github.com/magnuscloud/clustersight
+module github.com/magnuscloud/kvista
 
 go 1.24.7
 

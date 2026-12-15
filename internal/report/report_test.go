@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/rca"
-	"github.com/magnuscloud/clustersight/internal/report"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/kvista/internal/report"
 )
 
 func demoReports(t *testing.T) (*inspect.ClusterHealth, []*rca.Report) {
@@ -26,7 +26,7 @@ func TestHealthMarkdown(t *testing.T) {
 	h, reps := demoReports(t)
 	md := string(report.HealthDoc(h, reps, nil).Markdown())
 	for _, want := range []string{
-		"# ClusterSight health report: clustersight-demo",
+		"# K-Vista health report: kvista-demo",
 		"## Root-cause analysis",
 		"Bad DB_HOST from the latest rollout",
 		"kubectl rollout undo deployment/payment-service -n application-dev --to-revision=3",

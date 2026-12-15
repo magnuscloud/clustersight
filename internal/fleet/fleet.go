@@ -1,4 +1,4 @@
-// Package fleet summarises every cluster ClusterSight can reach: health and
+// Package fleet summarises every cluster K-Vista can reach: health and
 // assessment counts side by side. Scanning is read-only, like every other
 // view; a cluster that cannot be reached is reported, not fatal.
 package fleet
@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/assess"
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
-// Cluster is what ClusterSight knows about one context.
+// Cluster is what K-Vista knows about one context.
 type Cluster struct {
 	Context string `json:"context"`
 	Source  string `json:"source"`            // aws or kubeconfig (or demo)

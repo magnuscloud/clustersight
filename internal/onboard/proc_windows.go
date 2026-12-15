@@ -29,8 +29,8 @@ func killTree(cmd *exec.Cmd) {
 	}
 }
 
-// jobHandle is a job object that kills its processes when ClusterSight exits,
-// even if ClusterSight is killed, so no session-manager-plugin.exe is orphaned.
+// jobHandle is a job object that kills its processes when K-Vista exits,
+// even if K-Vista is killed, so no session-manager-plugin.exe is orphaned.
 type jobHandle struct{ h windows.Handle }
 
 func (j jobHandle) close() {
@@ -41,7 +41,7 @@ func (j jobHandle) close() {
 
 // bindToParent puts the AWS CLI (and the plugin it starts, which inherits
 // the job) in a kill-on-close job. Best effort: on failure the tunnel
-// still works, it just is not tied to ClusterSight's lifetime.
+// still works, it just is not tied to K-Vista's lifetime.
 func bindToParent(cmd *exec.Cmd) jobHandle {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {

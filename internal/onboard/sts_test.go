@@ -105,19 +105,19 @@ func TestSTSAccountConfigAndKubeconfig(t *testing.T) {
 	p := PathsIn(t.TempDir())
 	acct := STSAccount(Identity{Account: "333333333333", Arn: "arn:aws:iam::333333333333:root"}, "sandbox", STSCredentials{})
 	st := &State{Accounts: []Account{acct}, Clusters: []Cluster{{
-		ID: "333333333333/us-east-1/clustersight-test", AccountID: "333333333333", AccountName: "sandbox", Role: STSRole, Region: "us-east-1",
-		Name: "clustersight-test", Endpoint: "https://ABC.gr7.us-east-1.eks.amazonaws.com", CAData: caData, Recommended: AccessDirect,
+		ID: "333333333333/us-east-1/kvista-test", AccountID: "333333333333", AccountName: "sandbox", Role: STSRole, Region: "us-east-1",
+		Name: "kvista-test", Endpoint: "https://ABC.gr7.us-east-1.eks.amazonaws.com", CAData: caData, Recommended: AccessDirect,
 	}}}
 	// No SSO at all: configuring an STS cluster must still work.
 	if _, err := Configure(p, st, []Selection{{ID: st.Clusters[0].ID}}, Tools{AWS: "aws"}); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _ := os.ReadFile(p.AWSConfig)
-	if strings.Contains(string(cfg), "sso_session") || !strings.Contains(string(cfg), "[profile clustersight-333333333333-sts]\nregion = us-east-1") {
+	if strings.Contains(string(cfg), "sso_session") || !strings.Contains(string(cfg), "[profile kvista-333333333333-sts]\nregion = us-east-1") {
 		t.Errorf("aws config:\n%s", cfg)
 	}
 	kc, _ := os.ReadFile(p.Kubeconfig)
-	for _, want := range []string{"AWS_SHARED_CREDENTIALS_FILE", "clustersight-333333333333-sts", "sandbox/us-east-1/clustersight-test"} {
+	for _, want := range []string{"AWS_SHARED_CREDENTIALS_FILE", "kvista-333333333333-sts", "sandbox/us-east-1/kvista-test"} {
 		if !strings.Contains(string(kc), want) {
 			t.Errorf("kubeconfig misses %q", want)
 		}

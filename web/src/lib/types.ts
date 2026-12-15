@@ -43,7 +43,7 @@ export interface ClusterHealth {
   volumes?: { total: number; bound: number; pending: number; lost: number };
   warningEvents: number;
   findings: Finding[];
-  /** Resources ClusterSight had no permission to read; not assessed. */
+  /** Resources K-Vista had no permission to read; not assessed. */
   unreadable?: string[];
 }
 
@@ -196,16 +196,16 @@ export interface DiscoveryJob {
 }
 
 export interface SetupStatus {
-  /** Wayfinder client files ClusterSight read, and the SSO they name. */
+  /** Wayfinder client files K-Vista read, and the SSO they name. */
   wayfinder?: string[];
   suggestedSso?: SSOConfig;
   tools: Tool[] | null;
   sso: SSOConfig;
   signedIn: boolean;
   expiresAt?: string;
-  /** none, valid, renewable (ClusterSight renews it on use) or expired. */
+  /** none, valid, renewable (K-Vista renews it on use) or expired. */
   ssoState: "none" | "valid" | "renewable" | "expired";
-  /** ClusterSight renews the SSO token by itself until the session ends. */
+  /** K-Vista renews the SSO token by itself until the session ends. */
   renews: boolean;
   /** Why a renewal could not reach AWS, if it could not. */
   renewError?: string;

@@ -1,25 +1,25 @@
-# ClusterSight in-cluster deployment.
+# K-Vista in-cluster deployment.
 #
-# The ClusterRole grants only get/list/watch on the resources ClusterSight reads.
+# The ClusterRole grants only get/list/watch on the resources K-Vista reads.
 # It intentionally contains no write verbs: future remediation features will
 # ship a separate, opt-in role together with an approval workflow.
 #
-# Access the UI with:  kubectl -n clustersight port-forward svc/clustersight 8080:80
+# Access the UI with:  kubectl -n kvista port-forward svc/kvista 8080:80
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: clustersight
+  name: kvista
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: clustersight
-  namespace: clustersight
+  name: kvista
+  namespace: kvista
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: clustersight-readonly
+  name: kvista-readonly
 rules:
   - apiGroups: [""]
     resources: ["nodes", "pods", "events", "namespaces", "services", "configmaps", "persistentvolumeclaims",
@@ -53,37 +53,37 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: clustersight-readonly
+  name: kvista-readonly
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: clustersight-readonly
+  name: kvista-readonly
 subjects:
   - kind: ServiceAccount
-    name: clustersight
-    namespace: clustersight
+    name: kvista
+    namespace: kvista
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: clustersight
-  namespace: clustersight
-  labels: { app.kubernetes.io/name: clustersight }
+  name: kvista
+  namespace: kvista
+  labels: { app.kubernetes.io/name: kvista }
 spec:
   replicas: 1
   selector:
-    matchLabels: { app.kubernetes.io/name: clustersight }
+    matchLabels: { app.kubernetes.io/name: kvista }
   template:
     metadata:
-      labels: { app.kubernetes.io/name: clustersight }
+      labels: { app.kubernetes.io/name: kvista }
     spec:
-      serviceAccountName: clustersight
+      serviceAccountName: kvista
       securityContext:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: clustersight
-          image: clustersight:latest # replace with your registry image
+        - name: kvista
+          image: kvista:latest # replace with your registry image
           args: ["serve", "--addr", "0.0.0.0:8080"]
           ports:
             - { name: http, containerPort: 8080 }
@@ -102,9 +102,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: clustersight
-  namespace: clustersight
+  name: kvista
+  namespace: kvista
 spec:
-  selector: { app.kubernetes.io/name: clustersight }
+  selector: { app.kubernetes.io/name: kvista }
   ports:
     - { name: http, port: 80, targetPort: http }

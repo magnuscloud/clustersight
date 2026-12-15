@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/kube"
-	"github.com/magnuscloud/clustersight/internal/live"
-	"github.com/magnuscloud/clustersight/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/kube"
+	"github.com/magnuscloud/kvista/internal/live"
+	"github.com/magnuscloud/kvista/internal/onboard"
 )
 
 // fakeAPIServer answers /version like a Kubernetes API server.
@@ -46,14 +46,14 @@ func writeKubeconfig(t *testing.T, path string, contexts map[string]string, curr
 	}
 }
 
-func TestUseSwitchesContextsAndMergesClusterSightKubeconfig(t *testing.T) {
+func TestUseSwitchesContextsAndMergesKVistaKubeconfig(t *testing.T) {
 	a, b := fakeAPIServer(t), fakeAPIServer(t)
 	dir := t.TempDir()
 	user := filepath.Join(dir, "user-config")
 	writeKubeconfig(t, user, map[string]string{"minikube": a.URL}, "minikube")
 	t.Setenv("KUBECONFIG", user)
 
-	paths := onboard.PathsIn(filepath.Join(dir, "clustersight"))
+	paths := onboard.PathsIn(filepath.Join(dir, "kvista"))
 	if err := os.MkdirAll(paths.Home, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestUseRefreshesLiveSubscribers(t *testing.T) {
 	hub := live.New(nil)
 	changes, cancel := hub.Subscribe()
 	defer cancel()
-	m := New(kube.Options{}, onboard.PathsIn(filepath.Join(dir, "clustersight")), nil).WithLive(hub)
+	m := New(kube.Options{}, onboard.PathsIn(filepath.Join(dir, "kvista")), nil).WithLive(hub)
 	m.Informers = true
 	defer m.Close()
 	if err := m.Use(context.Background(), "one"); err != nil {
@@ -150,7 +150,7 @@ func TestWarmClustersSwitchInstantly(t *testing.T) {
 	user := filepath.Join(dir, "config")
 	writeKubeconfig(t, user, map[string]string{"a": a.URL, "b": b.URL, "c": c.URL}, "a")
 	t.Setenv("KUBECONFIG", user)
-	m := New(kube.Options{}, onboard.PathsIn(filepath.Join(dir, "clustersight")), nil)
+	m := New(kube.Options{}, onboard.PathsIn(filepath.Join(dir, "kvista")), nil)
 	m.KeepWarm = 2
 	defer m.Close()
 	for _, n := range []string{"a", "b"} {

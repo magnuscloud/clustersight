@@ -394,7 +394,7 @@ func (a *run) ingresses() {
 					"Create the certificate Secret (for example with cert-manager) or fix the name.", "")
 			case apierrors.IsForbidden(err):
 				secretDenied = true
-				a.notes = append(a.notes, "Ingress TLS Secrets were not checked: ClusterSight may not get secrets (it would only check that they exist).")
+				a.notes = append(a.notes, "Ingress TLS Secrets were not checked: K-Vista may not get secrets (it would only check that they exist).")
 			}
 		}
 		if len(ing.Status.LoadBalancer.Ingress) == 0 {

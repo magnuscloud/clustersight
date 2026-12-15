@@ -1,4 +1,4 @@
-// Package assess runs ClusterSight's networking, security and configuration
+// Package assess runs K-Vista's networking, security and configuration
 // assessments.
 //
 // Every check is a deterministic rule over objects read with GET/LIST.
@@ -86,10 +86,10 @@ type Finding struct {
 	// Evidence is what the finding is based on: field paths and values,
 	// matching objects, events.
 	Evidence []string `json:"evidence"`
-	// Fix is a suggestion. ClusterSight is read-only and applies nothing.
+	// Fix is a suggestion. K-Vista is read-only and applies nothing.
 	Fix string `json:"fix,omitempty"`
 	// Command is a kubectl command for the operator to inspect or fix
-	// the object. ClusterSight never runs it.
+	// the object. K-Vista never runs it.
 	Command string `json:"command,omitempty"`
 	// Workload is the workload to diagnose for root cause, when the
 	// finding is a symptom of a failing workload.
@@ -162,7 +162,7 @@ type Report struct {
 	// SkippedNamespaces were left out of workload, policy and quota
 	// checks (system namespaces, unless IncludeSystem).
 	SkippedNamespaces []string `json:"skippedNamespaces,omitempty"`
-	// Unreadable lists what ClusterSight had no permission to read.
+	// Unreadable lists what K-Vista had no permission to read.
 	Unreadable []string `json:"unreadable,omitempty"`
 	Notes      []string `json:"notes,omitempty"`
 }

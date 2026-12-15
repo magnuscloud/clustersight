@@ -7,7 +7,7 @@ import { useNamespace } from "../components/Filters";
 import { useApi } from "../lib/useApi";
 import { ResourceLink } from "../components/ResourceLink";
 
-/** Problems ClusterSight can diagnose, and a form to diagnose any workload. */
+/** Problems K-Vista can diagnose, and a form to diagnose any workload. */
 export function Diagnose() {
   const {
     data: h,
@@ -96,7 +96,7 @@ export function Diagnose() {
       </div>
       <DiagnoseForm />
       <p className="muted small">
-        ClusterSight runs deterministic rules against the evidence and cites it for
+        K-Vista runs deterministic rules against the evidence and cites it for
         every cause; when nothing matches it says "unknown". No AI model is
         used, nothing in the cluster is changed, and Secret values are never
         read.

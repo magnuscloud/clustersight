@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/fleet"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/kube"
-	"github.com/magnuscloud/clustersight/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/fleet"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/kube"
+	"github.com/magnuscloud/kvista/internal/onboard"
 )
 
 // fleetStale is how old the active cluster's summary may get before a

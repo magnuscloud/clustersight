@@ -90,7 +90,7 @@ type LimitRangeInfo struct {
 	Limits []LimitInfo `json:"limits"`
 }
 
-// NamespaceDetail is everything ClusterSight knows about one namespace.
+// NamespaceDetail is everything K-Vista knows about one namespace.
 type NamespaceDetail struct {
 	NamespaceInfo
 	Labels       map[string]string `json:"labels,omitempty"`
@@ -101,7 +101,7 @@ type NamespaceDetail struct {
 	Quotas       []QuotaInfo       `json:"quotas"`
 	LimitRanges  []LimitRangeInfo  `json:"limitRanges"`
 	FindingList  []Finding         `json:"findingList"`
-	// Unreadable lists what ClusterSight had no permission to read.
+	// Unreadable lists what K-Vista had no permission to read.
 	Unreadable []string `json:"unreadable,omitempty"`
 }
 

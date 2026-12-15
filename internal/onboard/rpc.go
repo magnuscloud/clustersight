@@ -21,7 +21,7 @@ import (
 )
 
 // The EC2 and SSM SDK packages add about 40 MB to the binary for the three
-// read-only calls ClusterSight makes, so those calls are made here directly:
+// read-only calls K-Vista makes, so those calls are made here directly:
 // SigV4-signed HTTPS requests with the same credentials and proxy settings.
 
 // Instance is the part of an EC2 instance discovery needs.
@@ -302,7 +302,7 @@ func (c stsClient) GetCallerIdentity(ctx context.Context) (Identity, error) {
 	return Identity{Account: out.Account, Arn: out.Arn, UserID: out.UserID}, nil
 }
 
-// TerminateSession ends an SSM session (used when ClusterSight closes a tunnel).
+// TerminateSession ends an SSM session (used when K-Vista closes a tunnel).
 func (c ssmClient) TerminateSession(ctx context.Context, id string) error {
 	body, _ := json.Marshal(map[string]string{"SessionId": id})
 	_, err := c.send(ctx, body, http.Header{

@@ -141,7 +141,7 @@ export function Overview() {
           </div>
           {h.unreadable && h.unreadable.length > 0 && (
             <div className="alert" role="note">
-              ClusterSight may not read <strong>{h.unreadable.join(", ")}</strong> with
+              K-Vista may not read <strong>{h.unreadable.join(", ")}</strong> with
               these credentials, so they are not assessed.
             </div>
           )}

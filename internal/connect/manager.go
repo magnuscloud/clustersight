@@ -1,14 +1,14 @@
-// Package connect keeps track of which cluster ClusterSight is connected to. It
+// Package connect keeps track of which cluster K-Vista is connected to. It
 // switches kubeconfig contexts at runtime and opens the SSM tunnel that a
-// private EKS cluster configured by `clustersight aws configure` needs.
+// private EKS cluster configured by `kvista aws configure` needs.
 package connect
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/magnuscloud/clustersight/internal/assess"
-	"github.com/magnuscloud/clustersight/internal/finops"
+	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/kvista/internal/finops"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"log/slog"
@@ -18,12 +18,12 @@ import (
 
 	"k8s.io/client-go/informers"
 
-	"github.com/magnuscloud/clustersight/internal/fleet"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/kube"
-	"github.com/magnuscloud/clustersight/internal/live"
-	"github.com/magnuscloud/clustersight/internal/onboard"
-	"github.com/magnuscloud/clustersight/internal/rca"
+	"github.com/magnuscloud/kvista/internal/fleet"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/kube"
+	"github.com/magnuscloud/kvista/internal/live"
+	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/rca"
 )
 
 // Manager holds the current connection. It implements the API's Inspector
@@ -78,7 +78,7 @@ type conn struct {
 	name     string
 	insp     *inspect.Inspector
 	tunnel   *onboard.Tunnel
-	cluster  *onboard.Cluster // set when the context came from ClusterSight's AWS setup
+	cluster  *onboard.Cluster // set when the context came from K-Vista's AWS setup
 	stop     context.CancelFunc
 	lastUsed time.Time
 	// pinned: kept connected for good (the person's saved clusters), outside
@@ -107,7 +107,7 @@ func (m *Manager) WithLive(hub *live.Hub) *Manager {
 	return m
 }
 
-// New returns a Manager that is not connected yet. opts.Extra gets ClusterSight's
+// New returns a Manager that is not connected yet. opts.Extra gets K-Vista's
 // own kubeconfig added.
 func New(opts kube.Options, paths onboard.Paths, log *slog.Logger) *Manager {
 	if log == nil {
@@ -119,19 +119,19 @@ func New(opts kube.Options, paths onboard.Paths, log *slog.Logger) *Manager {
 	return &Manager{opts: opts, paths: paths, log: log, KeepWarm: 3, conns: map[string]*conn{}, err: errors.New("not connected yet")}
 }
 
-// ContextInfo is a context with what ClusterSight knows about it.
+// ContextInfo is a context with what K-Vista knows about it.
 type ContextInfo struct {
 	kube.Context
-	Source  string `json:"source"`            // "aws" when ClusterSight configured it, else "kubeconfig"
+	Source  string `json:"source"`            // "aws" when K-Vista configured it, else "kubeconfig"
 	Access  string `json:"access,omitempty"`  // direct or ssm
 	Account string `json:"account,omitempty"` // AWS account name
 	Region  string `json:"region,omitempty"`
 	Bastion string `json:"bastion,omitempty"`
-	Active  bool   `json:"active"` // the context ClusterSight is connected to now
+	Active  bool   `json:"active"` // the context K-Vista is connected to now
 	Warm    bool   `json:"warm"`   // connected in the background; switching is instant
 }
 
-// Contexts lists every context ClusterSight can switch to.
+// Contexts lists every context K-Vista can switch to.
 func (m *Manager) Contexts() ([]ContextInfo, error) {
 	list, _, err := kube.Contexts(m.opts)
 	if err != nil {
@@ -394,7 +394,7 @@ func (m *Manager) Connecting() string {
 	return m.connecting
 }
 
-// ConnectionError says why ClusterSight is not connected, or nil when it is.
+// ConnectionError says why K-Vista is not connected, or nil when it is.
 func (m *Manager) ConnectionError() error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

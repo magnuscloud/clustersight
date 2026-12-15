@@ -15,7 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 )
 
-// PriceAPI reads EC2 prices with the credentials ClusterSight already holds for a
+// PriceAPI reads EC2 prices with the credentials K-Vista already holds for a
 // cluster's account. Both calls are read-only (pricing:GetProducts and
 // ec2:DescribeSpotPriceHistory) and, like the other AWS calls here, are made
 // directly instead of through the large SDK packages.
@@ -31,9 +31,9 @@ func NewPriceAPI(creds aws.CredentialsProvider) *PriceAPI {
 	return &PriceAPI{creds: creds, hc: &http.Client{Timeout: 15 * time.Second}}
 }
 
-// PriceAPIForContext returns a price reader for a kubeconfig context ClusterSight
+// PriceAPIForContext returns a price reader for a kubeconfig context K-Vista
 // configured (an SSO role or pasted STS keys). Contexts it did not create
-// have no credentials ClusterSight can use: ErrNoCredentials.
+// have no credentials K-Vista can use: ErrNoCredentials.
 func PriceAPIForContext(p Paths, contextName string) (*PriceAPI, error) {
 	st, err := LoadState(p)
 	if err != nil {
@@ -50,8 +50,8 @@ func PriceAPIForContext(p Paths, contextName string) (*PriceAPI, error) {
 	return NewPriceAPI(creds), nil
 }
 
-// ErrNoCredentials means ClusterSight has no AWS identity for this cluster.
-var ErrNoCredentials = errors.New("ClusterSight has no AWS sign-in for this cluster (it was not added with Connect AWS)")
+// ErrNoCredentials means K-Vista has no AWS identity for this cluster.
+var ErrNoCredentials = errors.New("K-Vista has no AWS sign-in for this cluster (it was not added with Connect AWS)")
 
 // IsAccessDenied reports whether err is AWS refusing the call, so the caller
 // stops asking.

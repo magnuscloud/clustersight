@@ -62,7 +62,7 @@ func find(h *ClusterHealth, kind, name string) *Finding {
 	return nil
 }
 
-// labWorld mirrors the AKS lab fixtures ClusterSight was tested against.
+// labWorld mirrors the AKS lab fixtures K-Vista was tested against.
 func labWorld() []runtime.Object {
 	crash := pod("lab", "crashloop", corev1.PodRunning, terminated("app", "Error", 1, 5))
 	crash.Spec.RestartPolicy = corev1.RestartPolicyAlways

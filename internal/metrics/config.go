@@ -6,17 +6,17 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/magnuscloud/clustersight/internal/apphome"
+	"github.com/magnuscloud/kvista/internal/apphome"
 )
 
 // Config remembers, per cluster context, the Prometheus service the person
-// chose, in a small file next to ClusterSight's other local settings.
+// chose, in a small file next to K-Vista's other local settings.
 type Config struct {
 	Path string
 	mu   sync.Mutex
 }
 
-// DefaultConfig is $CLUSTERSIGHT_HOME/prometheus.json (default ~/.clustersight).
+// DefaultConfig is $KVISTA_HOME/prometheus.json (default ~/.kvista).
 func DefaultConfig() *Config {
 	home, err := apphome.Dir()
 	if err != nil {

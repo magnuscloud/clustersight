@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/metrics"
-	"github.com/magnuscloud/clustersight/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/metrics"
+	"github.com/magnuscloud/kvista/internal/onboard"
 )
 
 // Prefix is where the setup API is mounted.
@@ -219,18 +219,18 @@ func (s *Service) Handler() http.Handler {
 // LocalOnly refuses requests that did not come from this machine's own
 // browser tab:
 //   - the Host header must be a loopback name (stops DNS rebinding),
-//   - a POST must carry X-ClusterSight-Request: 1 and a JSON body, which a
-//     cross-site page cannot send without a CORS preflight ClusterSight never
+//   - a POST must carry X-KVista-Request: 1 and a JSON body, which a
+//     cross-site page cannot send without a CORS preflight K-Vista never
 //     approves, and any Origin must be the same host.
 func LocalOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !loopbackHost(r.Host) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "setup is only available from this machine (open ClusterSight at http://127.0.0.1)"})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "setup is only available from this machine (open K-Vista at http://127.0.0.1)"})
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if r.Header.Get("X-ClusterSight-Request") != "1" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "missing X-ClusterSight-Request header or JSON body"})
+			if r.Header.Get("X-KVista-Request") != "1" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "missing X-KVista-Request header or JSON body"})
 				return
 			}
 			if o := r.Header.Get("Origin"); o != "" {

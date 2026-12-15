@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/explore"
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/explore"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 func exploreDemo(t *testing.T) *httptest.Server {

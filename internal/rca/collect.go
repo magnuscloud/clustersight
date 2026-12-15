@@ -18,7 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 // Source is what the collector reads from: the inspector gives the
@@ -601,7 +601,7 @@ func (c *collector) hasDNSErrors() bool {
 
 // clusterDNS records the kube-system/kube-dns Service and its ready
 // endpoints, but only when the Service actually has EndpointSlices: with
-// no endpoint information at all, "zero ready" would be a guess, and ClusterSight
+// no endpoint information at all, "zero ready" would be a guess, and K-Vista
 // does not guess. A missing Service or a permission error is ignored.
 func (c *collector) clusterDNS(ctx context.Context) {
 	s, err := c.cs.CoreV1().Services("kube-system").Get(ctx, "kube-dns", metav1.GetOptions{})

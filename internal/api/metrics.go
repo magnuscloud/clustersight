@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/magnuscloud/clustersight/internal/connect"
-	"github.com/magnuscloud/clustersight/internal/metrics"
+	"github.com/magnuscloud/kvista/internal/connect"
+	"github.com/magnuscloud/kvista/internal/metrics"
 )
 
 // charts returns the current cluster's chart service, or writes why not.
@@ -55,7 +55,7 @@ func (s *Server) metricsChart(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, metrics.ErrBadRequest):
 		writeError(w, http.StatusBadRequest, err)
 	case errors.Is(err, metrics.ErrNoPrometheus):
-		// Not a failure of ClusterSight: the UI explains what to do.
+		// Not a failure of K-Vista: the UI explains what to do.
 		writeJSON(w, http.StatusOK, map[string]any{"unavailable": err.Error()})
 	case err != nil:
 		respond(w, s.log, func() (any, error) { return nil, err })

@@ -201,7 +201,7 @@ func (b *KubeBackend) List(ctx context.Context, rt ResourceType, o ListOptions) 
 		return nil, err
 	}
 	req.Header.Set("Accept", tableAccept)
-	req.Header.Set("User-Agent", "clustersight")
+	req.Header.Set("User-Agent", "kvista")
 	resp, err := b.http.Do(req)
 	if err != nil {
 		return nil, err

@@ -1,4 +1,4 @@
-// Package api exposes the ClusterSight engine over a read-only HTTP/JSON API
+// Package api exposes the K-Vista engine over a read-only HTTP/JSON API
 // and serves the bundled web UI.
 package api
 
@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/magnuscloud/clustersight/internal/connect"
+	"github.com/magnuscloud/kvista/internal/connect"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -15,16 +15,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/clustersight/internal/assess"
-	"github.com/magnuscloud/clustersight/internal/explain"
-	"github.com/magnuscloud/clustersight/internal/finops"
-	"github.com/magnuscloud/clustersight/internal/fleet"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/live"
-	"github.com/magnuscloud/clustersight/internal/rca"
-	"github.com/magnuscloud/clustersight/internal/report"
-	"github.com/magnuscloud/clustersight/internal/setupapi"
-	"github.com/magnuscloud/clustersight/internal/version"
+	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/kvista/internal/explain"
+	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/kvista/internal/fleet"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/live"
+	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/kvista/internal/report"
+	"github.com/magnuscloud/kvista/internal/setupapi"
+	"github.com/magnuscloud/kvista/internal/version"
 )
 
 // Inspector is the subset of the engine the API depends on. It is an
@@ -84,7 +84,7 @@ type FinOpser interface {
 	SetFinOpsSettings(s finops.Settings) error
 }
 
-// Fleet summarises every cluster ClusterSight can reach.
+// Fleet summarises every cluster K-Vista can reach.
 type Fleet interface {
 	Fleet(ctx context.Context, scan bool) (*fleet.Overview, error)
 }
@@ -97,7 +97,7 @@ type Option func(*Server)
 
 // WithSetup mounts the local onboarding API (AWS SSO sign-in, EKS
 // discovery, context switching) under /api/v1/setup/. It writes local
-// files only, never to a cluster, and is offered only when ClusterSight listens on
+// files only, never to a cluster, and is offered only when K-Vista listens on
 // a loopback address.
 func WithSetup(h http.Handler) Option { return func(s *Server) { s.setup = h } }
 
@@ -165,7 +165,7 @@ func (s *Server) Handler() http.Handler {
 // readOnly rejects every method that could change state. Nothing in the API
 // writes to a cluster; future remediation endpoints will be added behind an
 // explicit approval workflow rather than by relaxing this guard. The one
-// exception is the local setup API, which writes ClusterSight's own files on this
+// exception is the local setup API, which writes K-Vista's own files on this
 // machine (kubeconfig, AWS config) and has its own loopback-only checks.
 func (s *Server) readOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +179,7 @@ func (s *Server) readOnly(next http.Handler) http.Handler {
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
-			writeError(w, http.StatusMethodNotAllowed, errors.New("ClusterSight is read-only"))
+			writeError(w, http.StatusMethodNotAllowed, errors.New("K-Vista is read-only"))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -230,7 +230,7 @@ func (s *Server) ctx(r *http.Request) (context.Context, context.CancelFunc) {
 
 func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 	body := map[string]any{
-		"name":      "ClusterSight",
+		"name":      "K-Vista",
 		"version":   version.Version,
 		"commit":    version.Commit,
 		"readOnly":  true,
@@ -367,7 +367,7 @@ func (s *Server) uiHandler() http.Handler {
 
 func noUI(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte("ClusterSight API is running. The web UI was not bundled into this build; run `make build` to include it, or use the API under /api/v1/.\n"))
+	_, _ = w.Write([]byte("K-Vista API is running. The web UI was not bundled into this build; run `make build` to include it, or use the API under /api/v1/.\n"))
 }
 
 // diagnoser returns the root-cause engine, or writes why there is none.
@@ -437,7 +437,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var doc *report.Doc
-	name := "clustersight-report"
+	name := "kvista-report"
 	if q.Get("scope") == "finops" {
 		f, ok := s.insp.(FinOpser)
 		if !ok {
@@ -450,7 +450,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		doc = report.FinOpsDoc(rep)
-		name = "clustersight-finops"
+		name = "kvista-finops"
 		if rep.Context != "" {
 			name += "-" + rep.Context
 		}
@@ -470,7 +470,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		doc = report.AssessmentDoc(rep)
-		name = "clustersight-assessment"
+		name = "kvista-assessment"
 		if o.Area != "" {
 			name += "-" + string(o.Area)
 		}
@@ -493,7 +493,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		doc = report.RCADoc(rep)
-		name = "clustersight-rca-" + t.Namespace + "-" + t.Name
+		name = "kvista-rca-" + t.Namespace + "-" + t.Name
 	} else {
 		h, err := s.insp.Health(ctx)
 		if err != nil {

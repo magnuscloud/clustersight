@@ -15,8 +15,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/clustersight/internal/finops"
-	"github.com/magnuscloud/clustersight/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/kvista/internal/inspect"
 )
 
 // karpenterNode makes a worker a Karpenter-provisioned node of a NodePool.

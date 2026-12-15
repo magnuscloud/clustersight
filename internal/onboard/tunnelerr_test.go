@@ -18,7 +18,7 @@ func TestTunnelErrorClassification(t *testing.T) {
 		t.Fatal("expired sign-in missed")
 	}
 	msg := ExplainTunnel(Cluster{Name: "dev", Role: "Platform-Ops"}, denied, []string{"i-1", "i-2"}).Error()
-	for _, want := range []string{"Platform-Ops", "i-1, i-2", "clustersight:bastion=true", "Nothing was changed"} {
+	for _, want := range []string{"Platform-Ops", "i-1, i-2", "kvista:bastion=true", "Nothing was changed"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("message lacks %q: %s", want, msg)
 		}

@@ -16,4 +16,4 @@ kubectl -n $N patch deploy/checkout-service --type=json -p='[{"op":"replace","pa
 kubectl -n $N set resources deploy/spark-driver -c driver --requests=memory=64Gi
 kubectl -n $N patch deploy/frontend --type=json -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/healthz"}]'
 kubectl -n $N patch sts/legacy-api --type=json -p='[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["/bin/serve"]}]'
-echo "Broken. Wait ~3 minutes for restarts and events, then run: clustersight rca rca-lab/<name>"
+echo "Broken. Wait ~3 minutes for restarts and events, then run: kvista rca rca-lab/<name>"

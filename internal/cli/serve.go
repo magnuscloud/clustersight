@@ -19,16 +19,16 @@ import (
 	"github.com/spf13/cobra"
 	"k8s.io/klog/v2"
 
-	"github.com/magnuscloud/clustersight/internal/api"
-	"github.com/magnuscloud/clustersight/internal/connect"
-	"github.com/magnuscloud/clustersight/internal/demo"
-	"github.com/magnuscloud/clustersight/internal/explain"
-	"github.com/magnuscloud/clustersight/internal/inspect"
-	"github.com/magnuscloud/clustersight/internal/live"
-	"github.com/magnuscloud/clustersight/internal/onboard"
-	"github.com/magnuscloud/clustersight/internal/rca"
-	"github.com/magnuscloud/clustersight/internal/setupapi"
-	"github.com/magnuscloud/clustersight/web"
+	"github.com/magnuscloud/kvista/internal/api"
+	"github.com/magnuscloud/kvista/internal/connect"
+	"github.com/magnuscloud/kvista/internal/demo"
+	"github.com/magnuscloud/kvista/internal/explain"
+	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/kvista/internal/live"
+	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/kvista/internal/setupapi"
+	"github.com/magnuscloud/kvista/web"
 )
 
 // isLoopback reports whether a listen address only accepts local
@@ -134,7 +134,7 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 			}
 			errc := make(chan error, 1)
 			go func() {
-				log.Info("ClusterSight listening (read-only)", "addr", addr)
+				log.Info("K-Vista listening (read-only)", "addr", addr)
 				errc <- srv.Serve(ln)
 			}()
 
