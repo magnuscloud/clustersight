@@ -161,7 +161,7 @@ function build(log) {
   log("Building the web UI...\n");
   run("npm", ["run", "--silent", "--no-update-notifier", "build"], web);
   log("Building the engine...\n");
-  const pkg = "github.com/magnuscloud/kvista/internal/version";
+  const pkg = "github.com/magnuscloud/k-vista/internal/version";
   const ldflags = `-s -w -X ${pkg}.Version=${gitDescribe()} -X ${pkg}.Date=${new Date().toISOString()}`;
   run("go", ["build", "-trimpath", "-ldflags", ldflags, "-o", BINARY, "./cmd/kvista"], ROOT, { CGO_ENABLED: "0" });
   log(`Built ${path.relative(ROOT, BINARY)}\n`);

@@ -3,7 +3,7 @@ package inspect
 import (
 	"bufio"
 	"context"
-	"github.com/magnuscloud/kvista/internal/metrics"
+	"github.com/magnuscloud/k-vista/internal/metrics"
 	"io"
 	"time"
 
@@ -11,7 +11,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/kvista/internal/explore"
+	"github.com/magnuscloud/k-vista/internal/explore"
 )
 
 // LogRequest selects the container log to read.

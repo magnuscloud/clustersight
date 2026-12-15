@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kvista/internal/assess"
-	"github.com/magnuscloud/kvista/internal/finops"
-	"github.com/magnuscloud/kvista/internal/rca"
-	"github.com/magnuscloud/kvista/internal/report"
+	"github.com/magnuscloud/k-vista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/report"
 )
 
 func newRCACommand(g *globalOptions) *cobra.Command {

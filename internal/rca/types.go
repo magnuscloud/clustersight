@@ -23,7 +23,7 @@ package rca
 import (
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // Target names the workload to diagnose.

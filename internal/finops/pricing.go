@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/apphome"
+	"github.com/magnuscloud/k-vista/internal/apphome"
 )
 
 // Price is what one instance type costs per hour.

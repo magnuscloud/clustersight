@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/kube"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/kube"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // emptyCluster answers like an API server with nothing in it.

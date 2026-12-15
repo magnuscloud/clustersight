@@ -16,9 +16,9 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
-	"github.com/magnuscloud/kvista/internal/assess"
-	"github.com/magnuscloud/kvista/internal/demo"
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/demo"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 func run(t *testing.T, cs *fake.Clientset, o assess.Options) *assess.Report {

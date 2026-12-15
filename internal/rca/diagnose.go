@@ -10,7 +10,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // Options tune a diagnosis.

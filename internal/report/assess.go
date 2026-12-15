@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/magnuscloud/kvista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/assess"
 )
 
 // AssessmentDoc builds the networking, security and configuration report.

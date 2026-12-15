@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/magnuscloud/kvista/internal/connect"
-	"github.com/magnuscloud/kvista/internal/metrics"
+	"github.com/magnuscloud/k-vista/internal/connect"
+	"github.com/magnuscloud/k-vista/internal/metrics"
 )
 
 // charts returns the current cluster's chart service, or writes why not.

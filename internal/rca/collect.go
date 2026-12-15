@@ -18,7 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // Source is what the collector reads from: the inspector gives the

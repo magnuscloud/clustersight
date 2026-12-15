@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/finops"
 )
 
 const finopsSettingsPath = "/api/v1/finops/settings"

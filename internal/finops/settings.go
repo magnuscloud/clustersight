@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/magnuscloud/kvista/internal/apphome"
+	"github.com/magnuscloud/k-vista/internal/apphome"
 )
 
 // Settings are the person's per-cluster pricing choices.

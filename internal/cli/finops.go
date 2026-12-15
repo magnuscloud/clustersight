@@ -6,10 +6,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kvista/internal/demo"
-	"github.com/magnuscloud/kvista/internal/finops"
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/demo"
+	"github.com/magnuscloud/k-vista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // finopsOptions are the pricing settings and price book for in's cluster.

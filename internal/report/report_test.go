@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/magnuscloud/kvista/internal/demo"
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/rca"
-	"github.com/magnuscloud/kvista/internal/report"
+	"github.com/magnuscloud/k-vista/internal/demo"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/report"
 )
 
 func demoReports(t *testing.T) (*inspect.ClusterHealth, []*rca.Report) {

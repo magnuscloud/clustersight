@@ -19,16 +19,16 @@ import (
 	"github.com/spf13/cobra"
 	"k8s.io/klog/v2"
 
-	"github.com/magnuscloud/kvista/internal/api"
-	"github.com/magnuscloud/kvista/internal/connect"
-	"github.com/magnuscloud/kvista/internal/demo"
-	"github.com/magnuscloud/kvista/internal/explain"
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/live"
-	"github.com/magnuscloud/kvista/internal/onboard"
-	"github.com/magnuscloud/kvista/internal/rca"
-	"github.com/magnuscloud/kvista/internal/setupapi"
-	"github.com/magnuscloud/kvista/web"
+	"github.com/magnuscloud/k-vista/internal/api"
+	"github.com/magnuscloud/k-vista/internal/connect"
+	"github.com/magnuscloud/k-vista/internal/demo"
+	"github.com/magnuscloud/k-vista/internal/explain"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/live"
+	"github.com/magnuscloud/k-vista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/setupapi"
+	"github.com/magnuscloud/k-vista/web"
 )
 
 // isLoopback reports whether a listen address only accepts local

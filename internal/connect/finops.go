@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/finops"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // FinOps results are heavy (every pod and node, a day of Prometheus data)

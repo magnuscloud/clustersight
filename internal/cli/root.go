@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/magnuscloud/kvista/internal/connect"
-	"github.com/magnuscloud/kvista/internal/demo"
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/kube"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/connect"
+	"github.com/magnuscloud/k-vista/internal/demo"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/kube"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // globalOptions are flags shared by every subcommand.

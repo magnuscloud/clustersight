@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/magnuscloud/kvista/internal/cli"
+	"github.com/magnuscloud/k-vista/internal/cli"
 )
 
 func main() {

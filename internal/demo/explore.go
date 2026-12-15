@@ -18,8 +18,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 	clienttesting "k8s.io/client-go/testing"
 
-	"github.com/magnuscloud/kvista/internal/explore"
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/explore"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // demoKind is one resource type the demo explorer serves, read from the fake

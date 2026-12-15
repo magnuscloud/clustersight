@@ -18,8 +18,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 
-	"github.com/magnuscloud/kvista/internal/connect"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/connect"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // Service holds onboarding state between requests.

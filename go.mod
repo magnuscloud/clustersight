@@ -1,4 +1,4 @@
-module github.com/magnuscloud/kvista
+module github.com/magnuscloud/k-vista
 
 go 1.24.7
 

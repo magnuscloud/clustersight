@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/magnuscloud/kvista/internal/metrics"
+	"github.com/magnuscloud/k-vista/internal/metrics"
 )
 
 func TestMetricsChartDemo(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/explore"
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/explore"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // currentInspector is how the explorer and the log stream reach the cluster:

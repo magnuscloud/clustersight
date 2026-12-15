@@ -25,8 +25,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 
-	"github.com/magnuscloud/kvista/internal/finops"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 func main() {

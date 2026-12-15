@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // Engine adds Diagnose to an inspector, for callers that hold one

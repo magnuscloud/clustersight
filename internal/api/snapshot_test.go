@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 type slowInsp struct {

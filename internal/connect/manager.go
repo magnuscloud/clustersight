@@ -7,8 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/magnuscloud/kvista/internal/assess"
-	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/finops"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"log/slog"
@@ -18,12 +18,12 @@ import (
 
 	"k8s.io/client-go/informers"
 
-	"github.com/magnuscloud/kvista/internal/fleet"
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/kube"
-	"github.com/magnuscloud/kvista/internal/live"
-	"github.com/magnuscloud/kvista/internal/onboard"
-	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/fleet"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/kube"
+	"github.com/magnuscloud/k-vista/internal/live"
+	"github.com/magnuscloud/k-vista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/rca"
 )
 
 // Manager holds the current connection. It implements the API's Inspector

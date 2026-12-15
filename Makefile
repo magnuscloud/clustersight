@@ -1,7 +1,7 @@
 # K-Vista build targets. Run `make help` for a summary.
 
 BINARY  := kvista
-PKG     := github.com/magnuscloud/kvista
+PKG     := github.com/magnuscloud/k-vista
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)

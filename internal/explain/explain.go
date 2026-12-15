@@ -14,7 +14,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/rca"
 )
 
 // Provider turns a report into a short explanation.

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/magnuscloud/kvista/internal/finops"
+	"github.com/magnuscloud/k-vista/internal/finops"
 )
 
 func usd(v float64) string {

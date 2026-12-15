@@ -17,7 +17,7 @@ K-Vista was called ClusterSight, and before that Kurix. The command is now `kvis
 - If `~/.kvista` does not exist but `~/.clustersight` or `~/.kurix` does, K-Vista keeps using that folder in place, so your AWS sign-in, pasted STS keys, kubeconfig contexts and FinOps and Prometheus settings stay as they are. `CLUSTERSIGHT_HOME` and `KURIX_HOME` still work if `KVISTA_HOME` is not set.
 - On first run it renames its own AWS sso-session and profiles from `clustersight` or `kurix` to `kvista` in those files, copies the AWS CLI's cached SSO sign-in to the new session name, and points kubeconfig contexts at the new `kvista` binary. Your own `~/.aws` and `~/.kube/config` are not changed.
 - Re-run the desktop shortcut snippet below to get a K-Vista shortcut, and delete the old ClusterSight or Kurix one.
-- The code is still at https://github.com/magnuscloud/kurix. If that repository is renamed later, GitHub redirects your clone's old address.
+- The code now lives at https://github.com/magnuscloud/k-vista. The old kurix and clustersight addresses redirect there, so an existing clone keeps pulling without changes.
 
 ## Prerequisites
 
@@ -47,7 +47,7 @@ aws --version; session-manager-plugin --version   # EKS only
 ## Quick start
 
 ```bash
-git clone https://github.com/magnuscloud/kurix kvista && cd kvista
+git clone https://github.com/magnuscloud/k-vista kvista && cd kvista
 node kvista.cjs ui --demo        # try it with a built-in sample cluster
 node kvista.cjs ui               # your current kubeconfig context
 ```

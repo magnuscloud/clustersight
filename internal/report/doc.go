@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/assess"
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/rca"
 )
 
 // Block is one element of a document.

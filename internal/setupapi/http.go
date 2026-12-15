@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/metrics"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/metrics"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // Prefix is where the setup API is mounted.

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/assess"
-	"github.com/magnuscloud/kvista/internal/rca"
+	"github.com/magnuscloud/k-vista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/rca"
 )
 
 // The assessment lists about twenty kinds of object across the whole cluster

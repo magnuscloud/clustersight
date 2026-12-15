@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/inspect"
-	"github.com/magnuscloud/kvista/internal/kube"
-	"github.com/magnuscloud/kvista/internal/live"
-	"github.com/magnuscloud/kvista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/kube"
+	"github.com/magnuscloud/k-vista/internal/live"
+	"github.com/magnuscloud/k-vista/internal/onboard"
 )
 
 // fakeAPIServer answers /version like a Kubernetes API server.

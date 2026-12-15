@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/demo"
-	"github.com/magnuscloud/kvista/internal/explore"
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/demo"
+	"github.com/magnuscloud/k-vista/internal/explore"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 func exploreDemo(t *testing.T) *httptest.Server {

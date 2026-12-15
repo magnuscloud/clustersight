@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/assess"
-	"github.com/magnuscloud/kvista/internal/inspect"
+	"github.com/magnuscloud/k-vista/internal/assess"
+	"github.com/magnuscloud/k-vista/internal/inspect"
 )
 
 // Cluster is what K-Vista knows about one context.

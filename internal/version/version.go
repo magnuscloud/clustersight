@@ -3,7 +3,7 @@ package version
 
 // These values are overridden at build time, for example:
 //
-//	go build -ldflags "-X github.com/magnuscloud/kvista/internal/version.Version=v0.1.0"
+//	go build -ldflags "-X github.com/magnuscloud/k-vista/internal/version.Version=v0.1.0"
 var (
 	Version = "dev"
 	Commit  = "none"

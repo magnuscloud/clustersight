@@ -27,7 +27,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/apphome"
+	"github.com/magnuscloud/k-vista/internal/apphome"
 )
 
 // SessionName names the AWS CLI sso-session K-Vista uses, so its cached token

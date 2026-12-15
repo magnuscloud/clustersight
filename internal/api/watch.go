@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/magnuscloud/kvista/internal/live"
+	"github.com/magnuscloud/k-vista/internal/live"
 )
 
 // WithLive enables GET /api/v1/watch, a Server-Sent Events stream that tells
