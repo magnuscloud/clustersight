@@ -24,6 +24,9 @@ RUN CGO_ENABLED=0 go build -trimpath \
 # ---- Runtime -----------------------------------------------------------------
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/kvista /usr/local/bin/kvista
+# Tells K-Vista it runs in a container: no Quit, and Update explains how
+# to deploy a newer image instead.
+ENV KVISTA_RUNTIME=container
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/kvista"]

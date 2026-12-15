@@ -58,6 +58,24 @@ node kvista.cjs ui               # your current kubeconfig context
 git pull; node kvista.cjs ui
 ```
 
+### Run it in the background
+
+```bash
+node kvista.cjs ui --background   # starts K-Vista with no window and returns; -b for short
+node kvista.cjs stop              # stops it (--port if you started it on another port)
+```
+
+In the background K-Vista keeps running after you close the terminal, and writes its log to `state/ui.log` in K-Vista's folder (`~/.kvista`, or `KVISTA_HOME`). Running `ui` again while it runs just opens the browser; if the code has changed since, it restarts K-Vista on the new version.
+
+### Update and Quit in the UI
+
+The top bar has two buttons:
+
+- **Update** checks `main` on GitHub for a newer K-Vista, lists what changed, and on **Update and restart** pulls it (fast-forward only), rebuilds and restarts. The page reloads by itself. If the build fails, your clone goes back to where it was and K-Vista keeps running the old version. It shows **Update (N new)** when it finds new commits; it checks a few seconds after start and then every 6 hours.
+- **Quit** stops K-Vista (and any SSM tunnels it opened). Start it again with `node kvista.cjs ui` or your shortcut.
+
+Update works only when K-Vista was started with `node kvista.cjs ui` from a git clone on branch `main` with no uncommitted changes to tracked files; otherwise the button explains what is in the way. It needs `git` on your PATH and uses your normal git sign-in without asking for a password. In a container (the Docker image or the in-cluster deployment) both buttons are hidden, because you update by deploying a newer image.
+
 The first run (and the first run after a `git pull` that changed the code) builds the engine, so you need **Go 1.24+** and **Node.js 18+** on your PATH. After that, start-up is instant.
 
 No kubeconfig yet? Use **Connect AWS** in the UI (see [below](#connect-amazon-eks-through-aws-sso)): sign in with AWS SSO and K-Vista finds your EKS clusters and sets up access.
@@ -70,14 +88,15 @@ Tearing down a test cluster: `eksctl delete cluster` needs to reach the Kubernet
 
 `node kvista.cjs ui` starts K-Vista and opens your browser by itself, so a shortcut only has to run it from the repo folder.
 
-**Windows (PowerShell).** Run this once from the repo folder. It puts a **K-Vista** icon on your Desktop:
+**Windows (PowerShell).** Run this once from the repo folder. It puts a **K-Vista** icon on your Desktop that starts K-Vista in the background, with no terminal window left open:
 
 ```powershell
 $repo = (Get-Location).Path
 $lnk  = Join-Path ([Environment]::GetFolderPath("Desktop")) "K-Vista.lnk"
 $sh   = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-$sh.TargetPath       = "cmd.exe"
-$sh.Arguments        = '/k node kvista.cjs ui'
+$sh.TargetPath       = (Get-Command node).Source
+$sh.Arguments        = 'kvista.cjs ui --background'
+$sh.WindowStyle      = 7
 $sh.WorkingDirectory = $repo
 $sh.IconLocation     = "$repo\docs\brand\kvista.ico,0"
 $sh.Description      = "K-Vista - Intelligent Kubernetes Operations"
@@ -86,10 +105,10 @@ $sh.Save()
 
 The icon is `docs/brand/kvista.ico` in the repo, so keep the repo where it is (move it and you re-run the snippet). If the icon still looks blank, press F5 on the Desktop or run `ie4uinit.exe -show` to refresh the icon cache. Re-running the snippet safely overwrites the old shortcut.
 
-Double-click it: a terminal window opens, K-Vista starts and the browser opens at http://127.0.0.1:9100. Close the terminal window to stop K-Vista. The first launch after an update takes longer while the engine is rebuilt.
+Double-click it: K-Vista starts in the background and the browser opens at http://127.0.0.1:9100. Double-click again later and it just opens the browser. Use **Quit** in the UI (or `node kvista.cjs stop`) to stop it, and **Update** to get the latest version. The first launch after an update takes longer while the engine is rebuilt.
 
-- To update on every launch, change the arguments to `/k git pull ^& node kvista.cjs ui`.
-- For the demo cluster, add `--demo` (`/k node kvista.cjs ui --demo`).
+- Prefer a terminal window you close to stop K-Vista? Set `TargetPath` to `cmd.exe`, `Arguments` to `'/k node kvista.cjs ui'`, and leave out `WindowStyle`.
+- For the demo cluster, add `--demo` (`'kvista.cjs ui --background --demo'`).
 - Prefer a taskbar pin? Right-click the shortcut, then **Show more options**, then **Pin to taskbar**.
 - If you see "node is not recognized", install Node.js (see [Prerequisites](#prerequisites)) and open a new window.
 
@@ -106,12 +125,14 @@ cd "/path/to/kvista" && node kvista.cjs ui
 [Desktop Entry]
 Type=Application
 Name=K-Vista
-Exec=node kvista.cjs ui
+Exec=node kvista.cjs ui --background
 Path=/path/to/kvista
-Terminal=true
+Terminal=false
 ```
 
-**WSL.** Make the shortcut target `wsl.exe` with arguments `--cd /path/to/kvista -e node kvista.cjs ui` instead of `cmd.exe`.
+On macOS and Linux you can also add `--background` to the `.command` file so the Terminal window can be closed.
+
+**WSL.** Make the shortcut target `wsl.exe` with arguments `--cd /path/to/kvista -e node kvista.cjs ui` instead of `cmd.exe`, and keep that window open while you use K-Vista.
 
 ---
 
@@ -345,12 +366,15 @@ See [docs/architecture.md](docs/architecture.md) for the code layout and design 
 `kvista.cjs` is a single file with no npm packages, in the same style as Wayfinder's `wayfinder.cjs`. It builds `bin/kvista` when it is missing or older than the source, then runs it.
 
 ```bash
-node kvista.cjs ui [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
+node kvista.cjs ui [--background] [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
+node kvista.cjs stop [--port 9100]     # stop a running K-Vista (background or not)
 node kvista.cjs health                 # any engine command is passed through
 node kvista.cjs pods -n payments --unhealthy
-node kvista.cjs build [--force]
+node kvista.cjs build [--force] [--out <file>]
 node kvista.cjs help
 ```
+
+The launcher stays running beside the engine: when you press **Update**, the engine builds the new version into `bin/kvista-next` while it keeps serving, then exits with code 75 and the launcher swaps the binary in and starts it again (this also works on Windows, where a running `.exe` can't be overwritten). **Quit** makes the engine exit with code 0 and the launcher ends too.
 
 The default port is 9100, so K-Vista and Wayfinder (9000) can run side by side. The terminal stays quiet apart from the URL and real errors; add `--verbose` to log every API request and cluster error.
 
@@ -423,6 +447,8 @@ All endpoints are `GET`. Any other method returns `405`, except the local setup 
 | `/healthz` | Liveness |
 
 The **setup API** (`/api/v1/setup/...`: AWS sign-in, discovery, writing kubeconfig, switching context) is mounted only when K-Vista listens on a loopback address. It accepts requests only with a loopback `Host`, and its `POST`s need an `X-KVista-Request: 1` header and a JSON body, which other websites cannot send. It writes K-Vista's own files on your machine, never to a cluster.
+
+The **app API** (`GET /api/v1/app` for status; `POST /api/v1/app/quit`, `/api/v1/app/update/check` and `/api/v1/app/update/apply`) backs the Quit and Update buttons. Its `POST`s have the same loopback-only checks as the setup API, and Quit and Update are refused when K-Vista listens on a non-loopback address or runs in a container.
 
 ### Run inside a cluster
 

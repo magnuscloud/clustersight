@@ -45,6 +45,7 @@ type Server struct {
 	timeout time.Duration
 	live    *live.Hub          // nil when live updates are off
 	setup   http.Handler       // local onboarding API; nil when not offered
+	app     http.Handler       // Quit and Update (appctl); nil when not offered
 	explain *explain.Explainer // nil: "Explain this" is hidden
 	snaps   *Snapshots         // nil: nothing is saved to disk
 	slots   chan struct{}      // concurrent log streams
@@ -101,6 +102,13 @@ type Option func(*Server)
 // a loopback address.
 func WithSetup(h http.Handler) Option { return func(s *Server) { s.setup = h } }
 
+// AppPrefix is where WithApp's handler is mounted.
+const AppPrefix = "/api/v1/app"
+
+// WithApp mounts Quit and Update (see package appctl) at /api/v1/app. Its
+// POSTs stop or update K-Vista itself on this machine, never the cluster.
+func WithApp(h http.Handler) Option { return func(s *Server) { s.app = h } }
+
 // NewServer returns a Server. ui may be nil.
 func NewServer(insp Inspector, ui fs.FS, log *slog.Logger, opts ...Option) *Server {
 	if log == nil {
@@ -155,6 +163,10 @@ func (s *Server) Handler() http.Handler {
 	if s.setup != nil {
 		mux.Handle(SetupPrefix, s.setup)
 	}
+	if s.app != nil {
+		mux.Handle(AppPrefix, s.app)
+		mux.Handle(AppPrefix+"/", s.app)
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("unknown API endpoint"))
 	})
@@ -164,9 +176,10 @@ func (s *Server) Handler() http.Handler {
 
 // readOnly rejects every method that could change state. Nothing in the API
 // writes to a cluster; future remediation endpoints will be added behind an
-// explicit approval workflow rather than by relaxing this guard. The one
-// exception is the local setup API, which writes K-Vista's own files on this
-// machine (kubeconfig, AWS config) and has its own loopback-only checks.
+// explicit approval workflow rather than by relaxing this guard. The
+// exceptions are the local setup API, which writes K-Vista's own files on this
+// machine (kubeconfig, AWS config), and Quit and Update, which stop or update
+// K-Vista itself; both have their own loopback-only checks.
 func (s *Server) readOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == finopsSettingsPath {
@@ -174,6 +187,11 @@ func (s *Server) readOnly(next http.Handler) http.Handler {
 			return
 		}
 		if s.setup != nil && r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, SetupPrefix) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// Quit and Update act on K-Vista itself, with their own loopback checks.
+		if s.app != nil && r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, AppPrefix+"/") {
 			next.ServeHTTP(w, r)
 			return
 		}

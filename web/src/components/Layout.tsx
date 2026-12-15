@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, getCachedAt, prefetchViews, subscribeCached } from "../lib/api";
 import { LiveProvider, useLive } from "../lib/live";
 import { useApi } from "../lib/useApi";
+import { AppControls } from "./AppControls";
 import { ContextSwitcher } from "./ContextSwitcher";
 import { NoCluster } from "./NoCluster";
 import { StatusBadge } from "./StatusBadge";
@@ -296,17 +297,22 @@ export function Layout() {
           </div>
         </aside>
         <div className="main">
-          {connected ? (
-            <Topbar canSetup={canSetup} active={info.data?.context} />
-          ) : (
-            <div className="topbar">
-              <span className="muted">Cluster</span>
-              {canSetup && <ContextSwitcher />}
-              <strong>
-                {connecting ? `Connecting to ${connecting}…` : "Not connected"}
-              </strong>
-            </div>
-          )}
+          <div className="topbar-row">
+            {connected ? (
+              <Topbar canSetup={canSetup} active={info.data?.context} />
+            ) : (
+              <div className="topbar">
+                <span className="muted">Cluster</span>
+                {canSetup && <ContextSwitcher />}
+                <strong>
+                  {connecting ? `Connecting to ${connecting}…` : "Not connected"}
+                </strong>
+              </div>
+            )}
+            {/* Outside the condition, so an update in progress survives a
+                cluster reconnect. */}
+            <AppControls />
+          </div>
           <SavedDataBanner />
           {connected || onSetup || hasSaved ? (
             <Outlet />

@@ -205,3 +205,25 @@ func TestSetupMountAllowsPostOnlyThere(t *testing.T) {
 		t.Errorf("POST setup without setup = %d", rec.Code)
 	}
 }
+
+func TestAppEndpointsPassReadOnlyGuard(t *testing.T) {
+	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"path": r.URL.Path})
+	})
+	h := NewServer(&stubInspector{}, nil, nil, WithApp(app)).Handler()
+	if rec := do(t, h, http.MethodGet, "/api/v1/app"); rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/app = %d", rec.Code)
+	}
+	if rec := do(t, h, http.MethodPost, "/api/v1/app/quit"); rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/v1/app/quit = %d", rec.Code)
+	}
+	// Other writes stay refused.
+	if rec := do(t, h, http.MethodPost, "/api/v1/health"); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /api/v1/health = %d", rec.Code)
+	}
+	// Without WithApp, the app endpoints don't exist.
+	h = NewServer(&stubInspector{}, nil, nil).Handler()
+	if rec := do(t, h, http.MethodPost, "/api/v1/app/quit"); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST without app = %d", rec.Code)
+	}
+}

@@ -406,3 +406,24 @@ pre.yaml .ln { display: inline-block; width: 44px; padding-right: 12px; text-ali
 .form-grid input { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); }
 .ok-text { color: var(--healthy); }
 .err-text { color: var(--critical); }
+
+/* Update and Quit (AppControls) */
+.topbar-row { display: flex; align-items: stretch; background: var(--panel); border-bottom: 1px solid var(--border); }
+.topbar-row > .topbar { flex: 1; min-width: 0; border-bottom: none; }
+.app-controls { display: flex; gap: 8px; align-items: center; padding: 0 28px 0 8px; }
+.btn-update { background: var(--healthy-bg); border-color: var(--healthy); color: var(--healthy); font-weight: 600; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, .45); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+.dialog { background: var(--panel); border-radius: 10px; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); padding: 22px 26px; width: min(560px, calc(100vw - 32px)); max-height: 76vh; overflow: auto; }
+.dialog h2 { margin: 0 0 10px; font-size: 18px; }
+.dialog-actions { display: flex; gap: 10px; margin: 16px 0 6px; }
+.update-list { margin: 4px 0 10px; padding-left: 18px; max-height: 220px; overflow: auto; }
+.update-list li { margin: 3px 0; }
+.update-list code { color: var(--muted); margin-right: 6px; }
+.error-text { color: var(--critical); }
+.spinner.inline { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.app-notice { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; gap: 12px; align-items: center; max-width: 440px;
+  background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(15, 23, 42, .15); }
+.stopped-page { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow: auto; }
+.stopped { max-width: 560px; margin: 14vh auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 28px 30px; }
+.stopped h1 { margin: 0 0 10px; font-size: 22px; }
+.stopped code { display: block; background: var(--bg); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; margin: 8px 0 12px; }

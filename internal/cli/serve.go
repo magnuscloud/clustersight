@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/go-logr/logr"
 	"github.com/go-logr/logr/funcr"
 	"log/slog"
@@ -20,6 +21,7 @@ import (
 	"k8s.io/klog/v2"
 
 	"github.com/magnuscloud/k-vista/internal/api"
+	"github.com/magnuscloud/k-vista/internal/appctl"
 	"github.com/magnuscloud/k-vista/internal/connect"
 	"github.com/magnuscloud/k-vista/internal/demo"
 	"github.com/magnuscloud/k-vista/internal/explain"
@@ -28,6 +30,7 @@ import (
 	"github.com/magnuscloud/k-vista/internal/onboard"
 	"github.com/magnuscloud/k-vista/internal/rca"
 	"github.com/magnuscloud/k-vista/internal/setupapi"
+	"github.com/magnuscloud/k-vista/internal/version"
 	"github.com/magnuscloud/k-vista/web"
 )
 
@@ -118,6 +121,10 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 			if e := explain.FromEnv(); e.Enabled() {
 				opts = append(opts, api.WithExplainer(e))
 			}
+			// Quit and Update in the UI (see package appctl).
+			ctrl := appctl.FromEnv(version.Version, isLoopback(addr))
+			opts = append(opts, api.WithApp(ctrl.Handler()))
+			go ctrl.CheckEvery(ctx, 8*time.Second, 6*time.Hour)
 			server := api.NewServer(engine, web.FS(), log, opts...).WithLive(hub)
 			go server.SnapshotNamespaces(ctx)
 			srv := &http.Server{
@@ -138,6 +145,11 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 				errc <- srv.Serve(ln)
 			}()
 
+			shutdown := func() error {
+				shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				return srv.Shutdown(shutdownCtx)
+			}
 			select {
 			case err := <-errc:
 				if errors.Is(err, http.ErrServerClosed) {
@@ -146,9 +158,18 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 				return err
 			case <-ctx.Done():
 				log.Info("shutting down")
-				shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-				defer cancel()
-				return srv.Shutdown(shutdownCtx)
+				return shutdown()
+			case code := <-ctrl.Exit():
+				// Quit (0) or Update (restart): stop serving, close tunnels
+				// (deferred), then exit with the code the launcher reads.
+				if code == 0 {
+					log.Info("quit from the UI")
+					return shutdown()
+				}
+				fmt.Fprintln(os.Stderr, "K-Vista is restarting to finish the update.")
+				_ = shutdown()
+				cmd.SilenceErrors = true
+				return &ExitError{Code: code}
 			}
 		},
 	}
@@ -177,3 +198,8 @@ func throttledKlog(log *slog.Logger) logr.Logger {
 		log.Info("client-go: " + strings.TrimSpace(prefix+" "+args))
 	}, funcr.Options{})
 }
+
+// ExitError ends the program with Code (see cmd/kvista).
+type ExitError struct{ Code int }
+
+func (e *ExitError) Error() string { return fmt.Sprintf("exit code %d", e.Code) }
