@@ -32,6 +32,9 @@ type Options struct {
 	// ~/.kvista/kubeconfig, written by `kvista aws configure`). Ignored when
 	// Kubeconfig is set.
 	Extra []string
+	// Folder is a folder of kubeconfig files merged on top of the above,
+	// each context named after its file (see LoadFolder). Never written to.
+	Folder string
 }
 
 // Client bundles the typed clientset with metadata about the connection.
@@ -78,6 +81,13 @@ func New(opts Options) (*Client, error) {
 }
 
 func loader(opts Options) clientcmd.ClientConfig {
+	cc, _ := load(opts)
+	return cc
+}
+
+// load builds the client config and, when a kubeconfig folder is set, the
+// file each folder context came from.
+func load(opts Options) (clientcmd.ClientConfig, *Folder) {
 	rules := clientcmd.NewDefaultClientConfigLoadingRules()
 	if opts.Kubeconfig != "" {
 		rules.ExplicitPath = opts.Kubeconfig
@@ -85,7 +95,24 @@ func loader(opts Options) clientcmd.ClientConfig {
 		rules.Precedence = append(rules.Precedence, opts.Extra...)
 	}
 	overrides := &clientcmd.ConfigOverrides{CurrentContext: opts.Context}
-	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides)
+	deferred := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides)
+	if opts.Folder == "" {
+		return deferred, nil
+	}
+	base, err := rules.Load()
+	if err != nil {
+		return deferred, nil // reports the same error
+	}
+	taken := map[string]bool{}
+	for n := range base.Contexts {
+		taken[n] = true
+	}
+	f, err := LoadFolder(opts.Folder, taken)
+	if err != nil || len(f.Config.Contexts) == 0 {
+		return deferred, f
+	}
+	merged := mergeFolder(base, f)
+	return clientcmd.NewNonInteractiveClientConfig(*merged, "", overrides, nil), f
 }
 
 // Context is a kubeconfig context K-Vista can switch to.
@@ -95,12 +122,17 @@ type Context struct {
 	Server    string `json:"server"`
 	Namespace string `json:"namespace,omitempty"`
 	Current   bool   `json:"current"`
+	// File is the kubeconfig folder file the context came from, and
+	// Original its name in that file; both empty for other contexts.
+	File     string `json:"file,omitempty"`
+	Original string `json:"original,omitempty"`
 }
 
 // Contexts lists the contexts in the merged kubeconfig, sorted by name,
 // and the name of the current one.
 func Contexts(opts Options) ([]Context, string, error) {
-	raw, err := loader(opts).RawConfig()
+	cc, folder := load(opts)
+	raw, err := cc.RawConfig()
 	if err != nil {
 		return nil, "", fmt.Errorf("loading kubeconfig: %w", err)
 	}
@@ -113,6 +145,9 @@ func Contexts(opts Options) ([]Context, string, error) {
 		ctx := Context{Name: name, Cluster: c.Cluster, Namespace: c.Namespace, Current: name == current}
 		if cl, ok := raw.Clusters[c.Cluster]; ok {
 			ctx.Server = cl.Server
+		}
+		if folder != nil {
+			ctx.File, ctx.Original = folder.Origin[name], folder.Original[name]
 		}
 		out = append(out, ctx)
 	}
@@ -178,4 +213,25 @@ func (c *Client) Inspector() *inspect.Inspector {
 		}
 	}
 	return in
+}
+
+// IsLoopback reports whether an API server URL points at this machine, as
+// one reached through a local tunnel does.
+func IsLoopback(host string) bool { return isLoopback(host) }
+
+// ReadFolder loads opts.Folder the way the connection does, with the names
+// its contexts get beside the person's own kubeconfig.
+func ReadFolder(opts Options) (*Folder, error) {
+	if opts.Folder == "" {
+		return nil, errors.New("no kubeconfig folder set")
+	}
+	f2 := opts.Folder
+	opts.Folder = ""
+	taken := map[string]bool{}
+	if raw, err := loader(opts).RawConfig(); err == nil {
+		for n := range raw.Contexts {
+			taken[n] = true
+		}
+	}
+	return LoadFolder(f2, taken)
 }

@@ -1,0 +1,39 @@
+// Pure helpers for the Kubeconfig folder page, kept out of the component so
+// they can be unit tested.
+import type { KubeconfigFolderStatus } from "./types";
+
+/** How many files and clusters the folder gave, for the summary line. */
+export function folderCounts(st: KubeconfigFolderStatus): {
+  files: number;
+  clusters: number;
+  skipped: number;
+} {
+  let files = 0;
+  let clusters = 0;
+  let skipped = 0;
+  for (const f of st.files) {
+    if (f.skipped) skipped++;
+    else {
+      files++;
+      clusters += f.contexts?.length ?? 0;
+    }
+  }
+  return { files, clusters, skipped };
+}
+
+/** Why the folder field cannot be changed here, or "" when it can. */
+export function lockedReason(st: KubeconfigFolderStatus): string {
+  if (st.source === "flag")
+    return "Set with --kubeconfig-dir for this run. Start K-Vista without it to choose a folder here.";
+  if (st.source === "env")
+    return "Set with the KVISTA_KUBECONFIG_DIR variable for this run. Start K-Vista without it to choose a folder here.";
+  return "";
+}
+
+/** Where a cluster came from, for a row's second line. */
+export function originLabel(c: { source: string; file?: string }): string {
+  if (c.source === "folder" && c.file)
+    return `From ${c.file} in your kubeconfig folder`;
+  if (c.source === "aws") return "Set up by Connect AWS";
+  return "From your kubeconfig";
+}

@@ -318,7 +318,11 @@ export interface ContextInfo {
   server: string;
   namespace?: string;
   current: boolean;
-  source: "aws" | "kubeconfig";
+  source: "aws" | "kubeconfig" | "folder";
+  /** The kubeconfig folder file it came from, for source "folder". */
+  file?: string;
+  /** Its name inside that file. */
+  original?: string;
   access?: Access;
   account?: string;
   region?: string;
@@ -517,6 +521,8 @@ export interface AssessReport {
 export interface FleetCluster {
   context: string;
   source: string;
+  /** The kubeconfig folder file it came from, for source "folder". */
+  file?: string;
   access?: Access;
   account?: string;
   region?: string;
@@ -1022,4 +1028,25 @@ export interface FinOpsReport {
   pricing: { sources: string[]; disclaimer: string };
   usage: { available: boolean; source: string; window?: string; confidence: string; reason?: string };
   notes: string[];
+}
+
+// ---- Kubeconfig folder -----------------------------------------------------
+
+export interface KubeconfigFolderFile {
+  name: string;
+  /** The names K-Vista gives the file's contexts. */
+  contexts?: string[];
+  /** Why the file is not used. */
+  skipped?: string;
+}
+
+export interface KubeconfigFolderStatus {
+  folder: string;
+  /** flag (--kubeconfig-dir), env ($KVISTA_KUBECONFIG_DIR), saved or "". */
+  source: "" | "flag" | "env" | "saved";
+  editable: boolean;
+  error?: string;
+  files: KubeconfigFolderFile[];
+  /** Wayfinder's kubeconfig folder, when it is on this machine. */
+  wayfinder?: string;
 }

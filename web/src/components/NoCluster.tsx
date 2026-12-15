@@ -25,6 +25,17 @@ export function NoCluster({ reason, canSetup }: { reason?: string; canSetup?: bo
                 Connect AWS
               </Link>
             </p>
+
+            <h2>Or use a folder of kubeconfig files</h2>
+            <p>
+              Point K-Vista at a folder of kubeconfig files, such as the one Wayfinder writes, and every cluster in it
+              is listed. No sign-in button: each file brings its own sign-in.
+            </p>
+            <p>
+              <Link to="/kubeconfigs" className="btn">
+                Choose a kubeconfig folder
+              </Link>
+            </p>
           </>
         )}
 
@@ -41,6 +52,7 @@ gcloud container clusters get-credentials <cluster> --region <region>  # Google 
         </pre>
         <p>Or point K-Vista at a specific kubeconfig file or context:</p>
         <pre>{`node kvista.cjs ui --kubeconfig C:\\path\\to\\config
+node kvista.cjs ui --kubeconfig-dir C:\\path\\to\\kubeconfigs
 node kvista.cjs ui --context <context-name>`}</pre>
         <p className="muted small">K-Vista is read-only and never changes your cluster.</p>
       </div>

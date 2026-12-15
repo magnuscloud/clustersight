@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 
 	"github.com/magnuscloud/k-vista/internal/kube"
 	"github.com/magnuscloud/k-vista/internal/onboard"
@@ -116,7 +117,7 @@ func (m *Manager) warmOne(ctx context.Context, name string) error {
 		m.mu.Lock()
 		existing.pinned = true
 		m.mu.Unlock()
-		if c, err := kube.New(withContext(m.opts, name)); err == nil {
+		if c, err := kube.New(withContext(m.KubeOptions(), name)); err == nil {
 			// A fresh client proves the credentials still work; the open
 			// connection is kept.
 			if err := probe(ctx, c); err != nil {
@@ -147,7 +148,7 @@ func (m *Manager) warmOne(ctx context.Context, name string) error {
 			}
 		}
 	}
-	c, err := kube.New(withContext(m.opts, name))
+	c, err := kube.New(withContext(m.KubeOptions(), name))
 	if err == nil {
 		err = probe(ctx, c)
 	}
@@ -265,6 +266,9 @@ func (m *Manager) explainFor(name string, err error) error {
 	if err == nil {
 		return nil
 	}
+	if h := m.folderHint(name, err); h != "" {
+		return errors.New(h)
+	}
 	st, serr := onboard.LoadState(m.paths)
 	if serr == nil {
 		if c := st.ClusterByContext(name); c != nil && c.Access == onboard.AccessDirect &&
@@ -321,4 +325,49 @@ func waitSynced(c *conn, max time.Duration) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+// folderHint says what to do when a cluster from the kubeconfig folder
+// cannot be reached, or "" for other contexts and other failures.
+func (m *Manager) folderHint(name string, err error) string {
+	if err == nil || name == "" {
+		return ""
+	}
+	list, _, lerr := kube.Contexts(m.KubeOptions())
+	if lerr != nil {
+		return ""
+	}
+	var ctx *kube.Context
+	for i := range list {
+		if list[i].Name == name && list[i].File != "" {
+			ctx = &list[i]
+			break
+		}
+	}
+	if ctx == nil {
+		return ""
+	}
+	return explainFolder(*ctx, err)
+}
+
+// explainFolder words a connection failure for a context from a kubeconfig
+// folder file, or returns "" when it has nothing to add.
+func explainFolder(c kube.Context, err error) string {
+	msg := err.Error()
+	switch {
+	case kube.IsLoopback(c.Server) && contains(msg, "refused", "connectex", "EOF", "reset by peer", "no answer", "i/o timeout"):
+		addr := c.Server
+		if u, perr := url.Parse(c.Server); perr == nil && u.Host != "" {
+			addr = u.Host
+		}
+		return fmt.Sprintf("%s (from %s) points at %s on this machine, which is a local tunnel, and nothing is answering there now. "+
+			"If this cluster comes from Wayfinder, open its tunnel there first (node wayfinder.cjs kube <account> <cluster>) and keep that window open while you use K-Vista, then try again. (%v)",
+			c.Name, c.File, addr, err)
+	case contains(msg, "getting credentials", "exec plugin", "executable file not found", "exec: "):
+		return fmt.Sprintf("%s (from %s) signs in by running a command such as aws eks get-token, and that failed. "+
+			"Sign in to that cloud again (for example aws sso login, az login, or through Wayfinder), then try again. (%v)", c.Name, c.File, err)
+	case contains(msg, "expired", "Token has expired", "SSO session"):
+		return fmt.Sprintf("The cloud sign-in that %s (from %s) uses has expired. Sign in again (for example aws sso login, az login, or through Wayfinder), then try again. (%v)", c.Name, c.File, err)
+	}
+	return ""
 }

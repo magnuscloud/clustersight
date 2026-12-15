@@ -4,7 +4,7 @@
  *
  * One file, no npm packages. Needs Node.js 18 or later.
  *
- *   node kvista.cjs ui [--background] [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
+ *   node kvista.cjs ui [--background] [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--kubeconfig-dir <folder>] [--verbose]
  *   node kvista.cjs stop [--port 9100]
  *   node kvista.cjs build [--force] [--out <file>]
  *   node kvista.cjs aws login|discover|configure  connect EKS clusters through AWS SSO
@@ -50,7 +50,7 @@ Usage:
   node kvista.cjs <command> [arguments]
 
 Commands:
-  ui [--background] [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
+  ui [--background] [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--kubeconfig-dir <folder>] [--verbose]
                          Start the web UI on 127.0.0.1 and open it in your browser
                          --background keeps it running after you close this window
                          --demo uses a built-in sample cluster (no cluster needed)
@@ -85,7 +85,7 @@ Connect Amazon EKS clusters through AWS SSO (or use Connect AWS in the UI):
   contexts               Contexts K-Vista can use
   tunnel <context>       Keep a private cluster's SSM tunnel open (for kubectl)
 
-Flags for cluster commands: --context <name>, --kubeconfig <file>, -o table|json, --demo
+Flags for cluster commands: --context <name>, --kubeconfig <file>, --kubeconfig-dir <folder>, -o table|json, --demo
 
 K-Vista uses your current kubeconfig context unless you pass --context.
 Contexts written by "aws configure" are found automatically.
@@ -284,10 +284,10 @@ function parseUiArgs(args) {
     else if (a === "--detached") out.detached = true; // the background process itself
     else if (a === "--demo") out.passthrough.push(a);
     else if (a === "--verbose" || a === "-v") out.verbose = true;
-    else if (a === "--context" || a === "--kubeconfig") {
+    else if (a === "--context" || a === "--kubeconfig" || a === "--kubeconfig-dir") {
       if (i + 1 >= args.length) return { error: `${a} needs a value` };
       out.passthrough.push(a, args[++i]);
-    } else if (a.startsWith("--context=") || a.startsWith("--kubeconfig=")) out.passthrough.push(a);
+    } else if (a.startsWith("--context=") || a.startsWith("--kubeconfig=") || a.startsWith("--kubeconfig-dir=")) out.passthrough.push(a);
     else return { error: `unknown option ${a}` };
   }
   if (!Number.isInteger(out.port) || out.port < 1 || out.port > 65535) return { error: "--port must be between 1 and 65535" };
@@ -602,7 +602,7 @@ async function serveLoop(opts, log, err, deps = {}) {
 async function ui(args, log, err) {
   const opts = parseUiArgs(args);
   if (opts.help) { log(USAGE); return 0; }
-  if (opts.error) { err(`${opts.error}\nusage: node kvista.cjs ui [--background] [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]\n`); return 2; }
+  if (opts.error) { err(`${opts.error}\nusage: node kvista.cjs ui [--background] [--port ${DEFAULT_PORT}] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--kubeconfig-dir <folder>] [--verbose]\n`); return 2; }
   if (opts.background && !opts.detached) return startBackground(opts, log, err);
   ensureBuilt(log);
   cleanBinaries();

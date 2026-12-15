@@ -203,6 +203,12 @@ export function Layout() {
         group: "Manage",
         prefetch: () => {},
       },
+      {
+        to: "/kubeconfigs",
+        label: "Kubeconfig folder",
+        group: "Manage",
+        prefetch: () => {},
+      },
     ];
 
   // Once a cluster is connected, load the main views in the background.

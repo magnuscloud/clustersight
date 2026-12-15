@@ -1,0 +1,260 @@
+import { type FormEvent, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { prefetchViews, setup } from "../lib/api";
+import { clusterSwitched } from "../lib/cluster";
+import { folderCounts, lockedReason } from "../lib/kubeFolder";
+import type { KubeconfigFolderStatus } from "../lib/types";
+import { useApi } from "../lib/useApi";
+
+/**
+ * A folder of kubeconfig files, such as the one Wayfinder writes, merged in
+ * with the person's own kubeconfig. No sign-in here: each file brings its
+ * own. K-Vista only reads the files.
+ */
+export function KubeconfigFolder() {
+  const status = useApi((s) => setup.kubeconfigFolder(s), [], 15_000);
+  const [saved, setSaved] = useState<KubeconfigFolderStatus>();
+  const st = saved ?? status.data;
+  useEffect(() => {
+    if (status.data) setSaved(undefined); // a fresh read wins
+  }, [status.data]);
+
+  return (
+    <section className="page setup">
+      <header className="page-header">
+        <div>
+          <h1>Kubeconfig folder</h1>
+          <p className="muted">
+            Point K-Vista at a folder of kubeconfig files, such as the one
+            Wayfinder writes, and every cluster in it appears in the cluster
+            list. There is nothing to sign in to here: each file brings its own
+            sign-in. K-Vista only reads the files and never changes them.
+          </p>
+        </div>
+      </header>
+      {status.error && (
+        <div className="alert" role="alert">
+          <strong>Could not load the setting.</strong> {status.error}
+        </div>
+      )}
+      {st && (
+        <>
+          <FolderForm st={st} onSaved={setSaved} />
+          {st.folder && <FolderFiles st={st} />}
+          <div className="card step">
+            <h2>How it works</h2>
+            <ul className="muted small">
+              <li>
+                Every file directly in the folder is read; subfolders, hidden
+                files and files that are not kubeconfigs are skipped.
+              </li>
+              <li>
+                Each cluster is named after its file, so two files that both
+                call their cluster <code>default</code> stay apart. A file with
+                several contexts gives <code>file/context</code>.
+              </li>
+              <li>
+                Clusters that sign in by running <code>aws</code>,{" "}
+                <code>az</code> or <code>gcloud</code> still need that sign-in
+                to be valid on this machine.
+              </li>
+              <li>
+                Private clusters that Wayfinder reaches through an SSM tunnel
+                answer only while their tunnel is open in Wayfinder (
+                <code>node wayfinder.cjs kube &lt;account&gt; &lt;cluster&gt;</code>
+                ).
+              </li>
+              <li>
+                Without the UI: <code>node kvista.cjs ui --kubeconfig-dir &lt;folder&gt;</code>{" "}
+                or the <code>KVISTA_KUBECONFIG_DIR</code> variable.
+              </li>
+            </ul>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function FolderForm({
+  st,
+  onSaved,
+}: {
+  st: KubeconfigFolderStatus;
+  onSaved: (s: KubeconfigFolderStatus) => void;
+}) {
+  const [path, setPath] = useState(st.folder);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string>();
+  useEffect(() => setPath(st.folder), [st.folder]);
+  const locked = lockedReason(st);
+
+  const save = async (folder: string) => {
+    setError(undefined);
+    setWorking(true);
+    try {
+      const out = await setup.setKubeconfigFolder(folder);
+      onSaved(out);
+      setPath(out.folder);
+      clusterSwitched(); // the cluster list changed
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWorking(false);
+    }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void save(path);
+  };
+
+  return (
+    <div className="card step">
+      <h2>Folder</h2>
+      <form onSubmit={submit}>
+        <div className="form-row">
+          <label className="field grow">
+            <span>Folder path on this machine</span>
+            <input
+              value={path}
+              disabled={!st.editable || working}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={
+                st.wayfinder ?? "C:\\Users\\you\\.wayfinder\\kubeconfigs"
+              }
+              onChange={(e) => setPath(e.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={!st.editable || working || !path.trim() || path === st.folder}
+          >
+            {working ? "Reading…" : "Use this folder"}
+          </button>
+          {st.folder && st.editable && (
+            <button
+              type="button"
+              className="btn"
+              disabled={working}
+              onClick={() => void save("")}
+            >
+              Stop using it
+            </button>
+          )}
+        </div>
+      </form>
+      {st.wayfinder && st.editable && st.folder !== st.wayfinder && (
+        <p>
+          Wayfinder's folder is on this machine:{" "}
+          <code>{st.wayfinder}</code>{" "}
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={working}
+            onClick={() => void save(st.wayfinder!)}
+          >
+            Use Wayfinder's folder
+          </button>
+        </p>
+      )}
+      <p className="muted small">
+        Type or paste the full path (in Windows Explorer, Shift + right-click
+        the folder and choose “Copy as path”). <code>~</code> means your home
+        folder. The setting is kept for the next start.
+      </p>
+      {locked && <p className="muted small">{locked}</p>}
+      {error && (
+        <div className="alert" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
+  const nav = useNavigate();
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState<string>();
+  const n = folderCounts(st);
+  const open = async (context: string) => {
+    setError(undefined);
+    setBusy(context);
+    try {
+      await setup.connect(context);
+      clusterSwitched();
+      prefetchViews();
+      nav("/");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  return (
+    <div className="card step">
+      <h2>Clusters in this folder</h2>
+      {st.error ? (
+        <div className="alert" role="alert">
+          {st.error}
+        </div>
+      ) : (
+        <p className="muted small">
+          {n.clusters} cluster{n.clusters === 1 ? "" : "s"} from {n.files} file
+          {n.files === 1 ? "" : "s"}
+          {n.skipped ? `, ${n.skipped} other file${n.skipped === 1 ? "" : "s"} skipped` : ""}
+          . They are also on the Clusters page and in the cluster switcher.
+        </p>
+      )}
+      {st.files.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Cluster in K-Vista</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {st.files.map((f) =>
+              f.skipped ? (
+                <tr key={f.name}>
+                  <td className="mono">{f.name}</td>
+                  <td className="muted" colSpan={2}>
+                    Skipped: {f.skipped}
+                  </td>
+                </tr>
+              ) : (
+                (f.contexts ?? []).map((c, i) => (
+                  <tr key={f.name + "/" + c}>
+                    <td className="mono">{i === 0 ? f.name : ""}</td>
+                    <td>
+                      <strong>{c}</strong>
+                    </td>
+                    <td className="row-actions">
+                      <button
+                        type="button"
+                        className="btn btn-small"
+                        disabled={!!busy}
+                        onClick={() => void open(c)}
+                      >
+                        {busy === c ? "Connecting…" : "Open"}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ),
+            )}
+          </tbody>
+        </table>
+      )}
+      {error && (
+        <div className="alert" role="alert">
+          <strong>Could not connect.</strong> {error}
+        </div>
+      )}
+    </div>
+  );
+}

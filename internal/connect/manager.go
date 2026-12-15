@@ -46,7 +46,10 @@ type Manager struct {
 
 	opts  kube.Options
 	paths onboard.Paths
-	log   *slog.Logger
+	// folder is the kubeconfig folder in use (it can change from the UI);
+	// it replaces opts.Folder.
+	folder atomic.Pointer[folderChoice]
+	log    *slog.Logger
 
 	// KeepWarm is how many clusters stay connected (default 3).
 	KeepWarm int
@@ -116,13 +119,43 @@ func New(opts kube.Options, paths onboard.Paths, log *slog.Logger) *Manager {
 	if opts.Kubeconfig == "" && paths.Kubeconfig != "" {
 		opts.Extra = append(opts.Extra, paths.Kubeconfig)
 	}
-	return &Manager{opts: opts, paths: paths, log: log, KeepWarm: 3, conns: map[string]*conn{}, err: errors.New("not connected yet")}
+	m := &Manager{opts: opts, paths: paths, log: log, KeepWarm: 3, conns: map[string]*conn{}, err: errors.New("not connected yet")}
+	if opts.Folder != "" {
+		m.SetFolder(opts.Folder, "flag")
+	}
+	return m
+}
+
+type folderChoice struct{ dir, source string }
+
+// SetFolder changes the kubeconfig folder whose files are merged in (""
+// for none). source says where it came from: flag, env or saved.
+func (m *Manager) SetFolder(dir, source string) {
+	if dir == "" {
+		source = ""
+	}
+	m.folder.Store(&folderChoice{dir: dir, source: source})
+}
+
+// Folder is the kubeconfig folder in use and where it was set ("" when none).
+func (m *Manager) Folder() (dir, source string) {
+	if f := m.folder.Load(); f != nil {
+		return f.dir, f.source
+	}
+	return "", ""
+}
+
+// KubeOptions is how the manager loads kubeconfigs, with the current folder.
+func (m *Manager) KubeOptions() kube.Options {
+	o := m.opts
+	o.Folder, _ = m.Folder()
+	return o
 }
 
 // ContextInfo is a context with what K-Vista knows about it.
 type ContextInfo struct {
 	kube.Context
-	Source  string `json:"source"`            // "aws" when K-Vista configured it, else "kubeconfig"
+	Source  string `json:"source"`            // "aws" when K-Vista configured it, "folder" from the kubeconfig folder, else "kubeconfig"
 	Access  string `json:"access,omitempty"`  // direct or ssm
 	Account string `json:"account,omitempty"` // AWS account name
 	Region  string `json:"region,omitempty"`
@@ -133,7 +166,7 @@ type ContextInfo struct {
 
 // Contexts lists every context K-Vista can switch to.
 func (m *Manager) Contexts() ([]ContextInfo, error) {
-	list, _, err := kube.Contexts(m.opts)
+	list, _, err := kube.Contexts(m.KubeOptions())
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +184,9 @@ func (m *Manager) Contexts() ([]ContextInfo, error) {
 	out := make([]ContextInfo, 0, len(list))
 	for _, c := range list {
 		ci := ContextInfo{Context: c, Source: "kubeconfig", Active: c.Name == active, Warm: warm[c.Name]}
+		if c.File != "" {
+			ci.Source = "folder"
+		}
 		if st != nil {
 			if cl := st.ClusterByContext(c.Name); cl != nil {
 				ci.Source, ci.Access, ci.Account, ci.Region, ci.Bastion = "aws", cl.Access, cl.AccountName, cl.Region, cl.Bastion
@@ -165,7 +201,7 @@ func (m *Manager) Contexts() ([]ContextInfo, error) {
 // opening its SSM tunnel first if it has one. A cluster that is still warm
 // is switched to at once. On failure the previous connection is kept.
 func (m *Manager) Use(ctx context.Context, name string) error {
-	opts := m.opts
+	opts := m.KubeOptions()
 	opts.Context = name
 	if name == "" {
 		if _, current, err := kube.Contexts(opts); err == nil {
@@ -568,7 +604,7 @@ func (m *Manager) CacheContext() string {
 	if connecting != "" {
 		return connecting
 	}
-	if _, current, err := kube.Contexts(m.opts); err == nil {
+	if _, current, err := kube.Contexts(m.KubeOptions()); err == nil {
 		return current
 	}
 	return ""

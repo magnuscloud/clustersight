@@ -28,6 +28,10 @@ test("ui options", () => {
   assert.strictEqual(o.browser, false);
   assert.deepStrictEqual(o.passthrough, ["--demo", "--context", "dev-eks", "--kubeconfig=/tmp/k"]);
   assert.strictEqual(parseUiArgs(["--port=9300"]).port, 9300);
+  assert.deepStrictEqual(parseUiArgs(["--kubeconfig-dir", "C:\\Users\\me\\.wayfinder\\kubeconfigs"]).passthrough,
+    ["--kubeconfig-dir", "C:\\Users\\me\\.wayfinder\\kubeconfigs"]);
+  assert.deepStrictEqual(parseUiArgs(["--kubeconfig-dir=/srv/kube"]).passthrough, ["--kubeconfig-dir=/srv/kube"]);
+  assert.match(parseUiArgs(["--kubeconfig-dir"]).error, /needs a value/);
 });
 
 test("ui rejects bad input", () => {

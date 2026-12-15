@@ -7,6 +7,7 @@ import { Deployments } from "./pages/Deployments";
 import { Diagnose } from "./pages/Diagnose";
 import { Events } from "./pages/Events";
 import { Explorer } from "./pages/Explorer";
+import { KubeconfigFolder } from "./pages/KubeconfigFolder";
 import { ResourceDetail } from "./pages/ResourceDetail";
 import { NamespaceDetail } from "./pages/NamespaceDetail";
 import { Namespaces } from "./pages/Namespaces";
@@ -67,6 +68,7 @@ export function App() {
           <Route path="finops/pricing" element={<FinOpsPricing />} />
           <Route path="clusters" element={<Clusters />} />
           <Route path="setup" element={<Setup />} />
+          <Route path="kubeconfigs" element={<KubeconfigFolder />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

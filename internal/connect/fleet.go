@@ -2,6 +2,7 @@ package connect
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/magnuscloud/k-vista/internal/fleet"
@@ -31,7 +32,7 @@ func (m *Manager) Fleet(ctx context.Context, scan bool) (*fleet.Overview, error)
 	activeIdx := -1
 	for i, c := range list {
 		cl := m.fleetCache[c.Name]
-		cl.Context, cl.Source, cl.Access, cl.Account, cl.Region = c.Name, c.Source, c.Access, c.Account, c.Region
+		cl.Context, cl.Source, cl.File, cl.Access, cl.Account, cl.Region = c.Name, c.Source, c.File, c.Access, c.Account, c.Region
 		cl.Server, cl.Active, cl.Switchable = c.Server, c.Active, true
 		clusters[i] = cl
 		if c.Active {
@@ -100,7 +101,7 @@ func (m *Manager) scanContexts(ctx context.Context, list []ContextInfo) []fleet.
 	clusters := make([]fleet.Cluster, len(list))
 	opens := make([]fleet.Open, len(list))
 	for i, c := range list {
-		clusters[i] = fleet.Cluster{Context: c.Name, Source: c.Source, Access: c.Access, Account: c.Account, Region: c.Region, Server: c.Server, Switchable: true}
+		clusters[i] = fleet.Cluster{Context: c.Name, Source: c.Source, File: c.File, Access: c.Access, Account: c.Account, Region: c.Region, Server: c.Server, Switchable: true}
 		name := c.Name
 		opens[i] = func(ctx context.Context) (*inspect.Inspector, func(), error) { return m.openForScan(ctx, name) }
 	}
@@ -118,7 +119,7 @@ func (m *Manager) openForScan(ctx context.Context, name string) (*inspect.Inspec
 	if warm != nil && (warm.tunnel == nil || tunnelAlive(warm.tunnel)) {
 		return warm.insp, nil, nil
 	}
-	opts := m.opts
+	opts := m.KubeOptions()
 	opts.Context = name
 	var tunnel *onboard.Tunnel
 	if st, err := onboard.LoadState(m.paths); err == nil {
@@ -136,6 +137,9 @@ func (m *Manager) openForScan(ctx context.Context, name string) (*inspect.Inspec
 	}
 	if err != nil {
 		tunnel.Stop()
+		if h := m.folderHint(name, err); h != "" {
+			err = errors.New(h)
+		}
 		return nil, nil, err
 	}
 	return c.Inspector(), func() { tunnel.Stop() }, nil

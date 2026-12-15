@@ -16,7 +16,8 @@ import (
 // Cluster is what K-Vista knows about one context.
 type Cluster struct {
 	Context string `json:"context"`
-	Source  string `json:"source"`            // aws or kubeconfig (or demo)
+	Source  string `json:"source"`            // aws, folder or kubeconfig (or demo)
+	File    string `json:"file,omitempty"`    // the kubeconfig folder file it came from
 	Access  string `json:"access,omitempty"`  // direct or ssm
 	Account string `json:"account,omitempty"` // AWS account name
 	Region  string `json:"region,omitempty"`

@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/magnuscloud/k-vista/internal/apphome"
 	"github.com/magnuscloud/k-vista/internal/connect"
 	"github.com/magnuscloud/k-vista/internal/demo"
 	"github.com/magnuscloud/k-vista/internal/inspect"
@@ -19,6 +20,7 @@ import (
 // globalOptions are flags shared by every subcommand.
 type globalOptions struct {
 	kubeconfig string
+	kubeDir    string
 	context    string
 	output     string
 	timeout    time.Duration
@@ -43,6 +45,7 @@ Phase 1 is strictly read-only: K-Vista never modifies your cluster.`,
 	root.SetVersionTemplate("kvista {{.Version}}\n")
 	pf := root.PersistentFlags()
 	pf.StringVar(&g.kubeconfig, "kubeconfig", "", "path to kubeconfig (defaults to $KUBECONFIG or ~/.kube/config, plus ~/.kvista/kubeconfig)")
+	pf.StringVar(&g.kubeDir, "kubeconfig-dir", "", "folder of kubeconfig files to merge in, one cluster per file (or $"+kube.FolderEnv+"; set in the UI under Kubeconfig folder)")
 	pf.StringVar(&g.context, "context", "", "kubeconfig context to use")
 	pf.StringVarP(&g.output, "output", "o", "table", "output format: table or json")
 	pf.DurationVar(&g.timeout, "timeout", 30*time.Second, "timeout for cluster requests")
@@ -69,7 +72,15 @@ Phase 1 is strictly read-only: K-Vista never modifies your cluster.`,
 }
 
 func (g *globalOptions) kubeOptions() kube.Options {
-	return kube.Options{Kubeconfig: g.kubeconfig, Context: g.context}
+	dir, _ := g.kubeFolder()
+	return kube.Options{Kubeconfig: g.kubeconfig, Context: g.context, Folder: dir}
+}
+
+// kubeFolder is the kubeconfig folder to merge in and where it was set:
+// --kubeconfig-dir, $KVISTA_KUBECONFIG_DIR or the one saved in the UI.
+func (g *globalOptions) kubeFolder() (dir, source string) {
+	home, _ := apphome.Dir()
+	return kube.ResolveFolder(g.kubeDir, home)
 }
 
 // demoClient is the synthetic demo cluster.

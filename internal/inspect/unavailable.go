@@ -8,7 +8,12 @@ import (
 // ErrNotConnected is returned by Unavailable for every request.
 type ErrNotConnected struct{ Reason error }
 
-func (e *ErrNotConnected) Error() string { return "no cluster connected: " + e.Reason.Error() }
+func (e *ErrNotConnected) Error() string {
+	if e.Reason == nil {
+		return "no cluster connected"
+	}
+	return "no cluster connected: " + e.Reason.Error()
+}
 func (e *ErrNotConnected) Unwrap() error { return e.Reason }
 
 // IsNotConnected reports whether err means no cluster is connected.

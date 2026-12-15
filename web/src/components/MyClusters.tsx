@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { age } from "../lib/format";
 import { clearShared, setup } from "../lib/api";
+import { originLabel } from "../lib/kubeFolder";
 import { bastionLabel, looksLikeRegion } from "../lib/setup";
 import type { Access, Account, FleetCluster, SavedCluster } from "../lib/types";
 import { StatusBadge } from "./StatusBadge";
@@ -157,7 +158,7 @@ export function MyClusters({
                 <tr>
                   <td>
                     <strong>{f.context}</strong>
-                    <div className="muted small">From your kubeconfig</div>
+                    <div className="muted small">{originLabel(f)}</div>
                   </td>
                   <td className="muted">-</td>
                   <td className="muted">-</td>

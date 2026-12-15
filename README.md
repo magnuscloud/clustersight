@@ -78,7 +78,7 @@ Update works only when K-Vista was started with `node kvista.cjs ui` from a git 
 
 ### Version
 
-The version (now **0.5.0**) shows at the top of the UI, beside the name, as `v0.5.0`; hover it to see the commit. `node kvista.cjs --version` (or `version`) prints it with the commit it was built from, for example `kvista 0.5.0+029325f`. The Update dialog names the version waiting on `main`, and after an update the top of the page shows the new one.
+The version (now **0.6.0**) shows at the top of the UI, beside the name, as `v0.5.0`; hover it to see the commit. `node kvista.cjs --version` (or `version`) prints it with the commit it was built from, for example `kvista 0.5.0+029325f`. The Update dialog names the version waiting on `main`, and after an update the top of the page shows the new one.
 
 The number is kept by hand in `internal/version/version.go`. Raise it with every change pushed to `main`: the third number for fixes, the second for features. End the commit subject with it in brackets, like `Add region picker (0.6.0)`.
 
@@ -223,6 +223,23 @@ AWS permissions used by the chosen role (all covered by `ReadOnlyAccess` or `Vie
 **FinOps live prices** (optional, both read-only and covered by `ReadOnlyAccess`): `pricing:GetProducts` (the AWS Price List, always called in us-east-1) for On-Demand prices and `ec2:DescribeSpotPriceHistory` for Spot nodes. K-Vista asks once per instance type and region and keeps the answer for 24 hours in `$KVISTA_HOME/finops-prices.json`, so it adds a handful of calls a day, not one per page view. If the role may not call them, or the cluster was not added with Connect AWS, K-Vista uses its built-in us-east-1 price table (with a regional factor) and says so on the Pricing page. Azure prices come from the public Azure Retail Prices API and need no sign-in.
 
 Price order: live price (cached 24 h), then the last live price K-Vista saved (shown with its date), then the built-in table (`internal/finops/prices.json`, shown with its date), then an estimate from vCPU and memory. Before a release run `make refresh-prices` (`go run ./cmd/refreshprices`, needs AWS credentials with `pricing:GetProducts`; `-dry-run` shows changes without writing) to refresh that table.
+
+---
+
+## Use a folder of kubeconfig files
+
+Instead of signing in through Connect AWS, you can point K-Vista at a folder of kubeconfig files, for example the one Wayfinder writes (`~/.wayfinder/kubeconfigs`, one file per client and cluster). K-Vista merges every file in it with your own kubeconfig and lists each cluster. There is no sign-in button: each file brings its own sign-in.
+
+- **In the UI:** Manage, then **Kubeconfig folder**. Type or paste the folder's full path (in Windows Explorer, Shift + right-click the folder and choose "Copy as path"), or press **Use Wayfinder's folder** when K-Vista finds it. The choice is kept in `$KVISTA_HOME/kubeconfig-folder.json` for the next start, and **Stop using it** forgets it.
+- **From the command line:** `node kvista.cjs ui --kubeconfig-dir <folder>`, `kvista <command> --kubeconfig-dir <folder>`, or set `KVISTA_KUBECONFIG_DIR`. A flag or variable wins over the saved choice for that run.
+
+How the files are read:
+
+- Every file directly in the folder is read; subfolders, hidden, temporary (`.tmp`, `.bak`, `~`) and non-kubeconfig files are skipped, and the page says why.
+- Each cluster is named after its file: `acme--prod-eks.yaml` gives `acme--prod-eks`, and a file with several contexts gives `file/context`. Two files that both call their cluster `default` stay apart, and a name already in your own kubeconfig gets `-2`.
+- Relative certificate and command paths are relative to the file. The files are only read, never changed.
+- Clusters that sign in by running `aws`, `az` or `gcloud` (as Wayfinder's do) still need that sign-in to be valid on this machine.
+- A private cluster that Wayfinder reaches through an SSM tunnel points at `https://localhost:<port>` and answers only while its tunnel is open (`node wayfinder.cjs kube <account> <cluster>`). When nothing answers there, K-Vista says so and tells you to open the tunnel in Wayfinder.
 
 ---
 
@@ -372,7 +389,7 @@ See [docs/architecture.md](docs/architecture.md) for the code layout and design 
 `kvista.cjs` is a single file with no npm packages, in the same style as Wayfinder's `wayfinder.cjs`. It builds `bin/kvista` when it is missing or older than the source, then runs it.
 
 ```bash
-node kvista.cjs ui [--background] [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--verbose]
+node kvista.cjs ui [--background] [--port 9100] [--no-browser] [--demo] [--context <name>] [--kubeconfig <file>] [--kubeconfig-dir <folder>] [--verbose]
 node kvista.cjs stop [--port 9100]     # stop a running K-Vista (background or not)
 node kvista.cjs health                 # any engine command is passed through
 node kvista.cjs pods -n payments --unhealthy
@@ -426,7 +443,7 @@ kvista health -o json              # machine-readable output for any command
 kvista version                     # or kvista --version
 ```
 
-Global flags: `--kubeconfig`, `--context`, `-o table|json` (`rca` also takes `md`), `--timeout`, `--demo`.
+Global flags: `--kubeconfig`, `--kubeconfig-dir`, `--context`, `-o table|json` (`rca` also takes `md`), `--timeout`, `--demo`.
 
 ### Live updates
 

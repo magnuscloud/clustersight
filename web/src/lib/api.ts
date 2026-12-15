@@ -24,6 +24,7 @@ import type {
   NamespaceUsage,
   NamespaceInfo,
   Inventory,
+  KubeconfigFolderStatus,
   LoginJob,
   NodeInfo,
   PodInfo,
@@ -534,6 +535,10 @@ export const setup = {
     ),
   connect: (context: string) =>
     post<{ context: string }>("/setup/connect", { context }),
+  kubeconfigFolder: (signal?: AbortSignal) =>
+    get<KubeconfigFolderStatus>("/setup/kubeconfig-folder", {}, signal),
+  setKubeconfigFolder: (folder: string) =>
+    post<KubeconfigFolderStatus>("/setup/kubeconfig-folder", { folder }),
 };
 
 /**
