@@ -122,7 +122,7 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 				opts = append(opts, api.WithExplainer(e))
 			}
 			// Quit and Update in the UI (see package appctl).
-			ctrl := appctl.FromEnv(version.Version, isLoopback(addr))
+			ctrl := appctl.FromEnv(version.Build(), isLoopback(addr))
 			opts = append(opts, api.WithApp(ctrl.Handler()))
 			go ctrl.CheckEvery(ctx, 8*time.Second, 6*time.Hour)
 			server := api.NewServer(engine, web.FS(), log, opts...).WithLive(hub)

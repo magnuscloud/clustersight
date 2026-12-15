@@ -10,7 +10,7 @@ RUN npm run build
 
 # ---- Engine ------------------------------------------------------------------
 FROM golang:1.24-alpine AS build
-ARG VERSION=dev
+# The version comes from internal/version/version.go; this adds the commit.
 ARG COMMIT=none
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -18,7 +18,7 @@ RUN go mod download
 COPY . .
 COPY --from=ui /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 go build -trimpath \
-    -ldflags "-s -w -X github.com/magnuscloud/k-vista/internal/version.Version=${VERSION} -X github.com/magnuscloud/k-vista/internal/version.Commit=${COMMIT}" \
+    -ldflags "-s -w -X github.com/magnuscloud/k-vista/internal/version.Commit=${COMMIT}" \
     -o /out/kvista ./cmd/kvista
 
 # ---- Runtime -----------------------------------------------------------------

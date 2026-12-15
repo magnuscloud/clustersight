@@ -98,6 +98,23 @@ export const appApi = {
   apply: () => call<UpdateState>("/update/apply", true),
 };
 
+/**
+ * A build as people read it: "0.5.0+029325f" (version + commit, as the
+ * engine reports it) becomes "0.5.0 (029325f)".
+ */
+export function showVersion(build: string | undefined): string {
+  if (!build) return "";
+  const i = build.indexOf("+");
+  return i < 0 ? build : `${build.slice(0, i)} (${build.slice(i + 1)})`;
+}
+
+/** The version shown beside the name at the top: "v0.5.0", or "" before it is known. */
+export function versionLabel(version: string | undefined): string {
+  if (!version) return "";
+  const v = version.split("+")[0];
+  return /^\d/.test(v) ? `v${v}` : v;
+}
+
 /** Whether the top bar shows Update and Quit at all. */
 export function showControls(s: AppStatus | null | undefined): { update: boolean; quit: boolean } {
   if (!s || s.app !== "kvista" || s.container) return { update: false, quit: false };
@@ -112,7 +129,7 @@ export function updateButton(u: UpdateState | undefined): { label: string; title
   if (u && u.available) {
     return {
       label: u.behind ? `Update (${u.behind} new)` : "Update",
-      title: "A newer K-Vista is on main" + (u.latest ? `: ${u.latest}` : ""),
+      title: "A newer K-Vista is on main" + (u.latest ? `: ${showVersion(u.latest)}` : ""),
       highlight: true,
     };
   }
@@ -123,7 +140,7 @@ export function updateButton(u: UpdateState | undefined): { label: string; title
 export function updateTitle(u: UpdateState): string {
   switch (u.kind) {
     case "available":
-      return u.latest ? `Update K-Vista to ${u.latest}?` : "Update K-Vista?";
+      return u.latest ? `Update K-Vista to ${showVersion(u.latest)}?` : "Update K-Vista?";
     case "current":
       return "K-Vista is up to date";
     case "updating":
@@ -161,9 +178,9 @@ export function rememberUpdate(from: string): void {
 export function updateOutcome(now: string, from: string | null): string {
   if (from === null) return "";
   if (from && from === now) {
-    return `K-Vista restarted, but it still runs ${now}. The new build may not have been put in place: see state/ui.log in the K-Vista folder.`;
+    return `K-Vista restarted, but it still runs ${showVersion(now)}. The new build may not have been put in place: see state/ui.log in the K-Vista folder.`;
   }
-  return `K-Vista was updated${from ? ` from ${from}` : ""} to ${now}.`;
+  return `K-Vista was updated${from ? ` from ${showVersion(from)}` : ""} to ${showVersion(now)}.`;
 }
 
 export function takeUpdateOutcome(now: string): string {

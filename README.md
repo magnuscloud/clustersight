@@ -76,6 +76,12 @@ The top bar has two buttons:
 
 Update works only when K-Vista was started with `node kvista.cjs ui` from a git clone on branch `main` with no uncommitted changes to tracked files; otherwise the button explains what is in the way. It needs `git` on your PATH and uses your normal git sign-in without asking for a password. In a container (the Docker image or the in-cluster deployment) both buttons are hidden, because you update by deploying a newer image.
 
+### Version
+
+The version (now **0.5.0**) shows at the top of the UI, beside the name, as `v0.5.0`; hover it to see the commit. `node kvista.cjs --version` (or `version`) prints it with the commit it was built from, for example `kvista 0.5.0+029325f`. The Update dialog names the version waiting on `main`, and after an update the top of the page shows the new one.
+
+The number is kept by hand in `internal/version/version.go`. Raise it with every change pushed to `main`: the third number for fixes, the second for features. End the commit subject with it in brackets, like `Add region picker (0.6.0)`.
+
 The first run (and the first run after a `git pull` that changed the code) builds the engine, so you need **Go 1.24+** and **Node.js 18+** on your PATH. After that, start-up is instant.
 
 No kubeconfig yet? Use **Connect AWS** in the UI (see [below](#connect-amazon-eks-through-aws-sso)): sign in with AWS SSO and K-Vista finds your EKS clusters and sets up access.
@@ -417,7 +423,7 @@ kvista assess --area network       # networking, security or config checks with 
 kvista clusters                    # every context: health and assessment side by side
 kvista report --format pdf --out report.pdf   # exportable health, RCA and assessment report
 kvista health -o json              # machine-readable output for any command
-kvista version
+kvista version                     # or kvista --version
 ```
 
 Global flags: `--kubeconfig`, `--context`, `-o table|json` (`rca` also takes `md`), `--timeout`, `--demo`.
@@ -453,7 +459,7 @@ The **app API** (`GET /api/v1/app` for status; `POST /api/v1/app/quit`, `/api/v1
 ### Run inside a cluster
 
 ```bash
-make docker IMAGE=<registry>/kvista:0.1.0 && docker push <registry>/kvista:0.1.0
+make docker IMAGE=<registry>/kvista:0.5.0 && docker push <registry>/kvista:0.5.0
 # edit the image in deploy/kubernetes/kvista.yaml, then:
 kubectl apply -f deploy/kubernetes/kvista.yaml
 kubectl -n kvista port-forward svc/kvista 8080:80
@@ -498,7 +504,7 @@ internal/onboard/    AWS SSO sign-in, account/role listing, EKS and bastion disc
 internal/connect/    Current connection: context switching and tunnels
 internal/setupapi/   Local setup API for the Connect AWS page
 internal/demo/       Synthetic sample cluster for demos and development
-internal/version/    Build metadata
+internal/version/    Version (kept by hand) and build metadata
 web/                 React + TypeScript UI (embedded into the binary)
 deploy/kubernetes/   In-cluster manifest with read-only RBAC
 docs/                Architecture notes

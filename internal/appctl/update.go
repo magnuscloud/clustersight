@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/magnuscloud/k-vista/internal/version"
 )
 
 // Branch is the only branch Update follows.
@@ -278,7 +280,7 @@ func (u *Updater) check(ctx context.Context) UpdateState {
 			base.Commits = append(base.Commits, Commit{Hash: hash, Subject: clip(subject, 200)})
 		}
 	}
-	base.Latest = u.git(ctx, "rev-parse", "--short", ref).Out
+	base.Latest = u.latestBuild(ctx, ref)
 	news := fmt.Sprintf("%s/%s has %s", remote, Branch, plural(behind, "new commit"))
 	if ahead > 0 {
 		base.Kind, base.Available = "diverged", true
@@ -337,7 +339,7 @@ func (u *Updater) Start(ctx context.Context) (UpdateState, error) {
 	u.applying = true
 	u.mu.Unlock()
 	s.Kind, s.Can, s.Step = "updating", false, "Getting the new code"
-	s.Message = fmt.Sprintf("Updating K-Vista to %s.", s.Latest)
+	s.Message = fmt.Sprintf("Updating K-Vista to %s.", version.Short(s.Latest))
 	s = u.set(s)
 	go u.run(s)
 	return s, nil
@@ -383,7 +385,7 @@ func (u *Updater) run(s UpdateState) {
 	}
 	cancel()
 	if err != nil {
-		u.fail(old, fmt.Sprintf("The new version didn't build (%s), so K-Vista stayed on %s and your copy is back where it was.", clip(err.Error(), 300), u.Current))
+		u.fail(old, fmt.Sprintf("The new version didn't build (%s), so K-Vista stayed on %s and your copy is back where it was.", clip(err.Error(), 300), version.Short(u.Current)))
 		return
 	}
 	u.step("Checking the new version")
@@ -391,7 +393,7 @@ func (u *Updater) run(s UpdateState) {
 	if u.Verify != nil {
 		v, err := u.Verify(ctx)
 		if err != nil {
-			u.fail(old, fmt.Sprintf("The new version didn't start (%s), so K-Vista stayed on %s and your copy is back where it was.", clip(err.Error(), 300), u.Current))
+			u.fail(old, fmt.Sprintf("The new version didn't start (%s), so K-Vista stayed on %s and your copy is back where it was.", clip(err.Error(), 300), version.Short(u.Current)))
 			return
 		}
 		if v != "" {
@@ -399,8 +401,27 @@ func (u *Updater) run(s UpdateState) {
 		}
 	}
 	u.set(UpdateState{Kind: "restarting", Branch: Branch, Remote: s.Remote, Latest: to, Step: "Restarting",
-		Message: fmt.Sprintf("Updated to %s. K-Vista is restarting; this page reloads by itself.", to)})
+		Message: fmt.Sprintf("Updated to %s. K-Vista is restarting; this page reloads by itself.", version.Short(to))})
 	if u.Restart != nil {
 		u.Restart()
 	}
+}
+
+// versionFile is where K-Vista keeps its version (see package version).
+const versionFile = "internal/version/version.go"
+
+var versionConst = regexp.MustCompile(`(?m)^\s*(?:const\s+)?Version\s*=\s*"([^"\s]{1,40})"`)
+
+// latestBuild is the build waiting on ref, the way `kvista version` will
+// print it once built: "0.6.0+abc1234", or just the commit when ref has no
+// version to read.
+func (u *Updater) latestBuild(ctx context.Context, ref string) string {
+	hash := u.git(ctx, "rev-parse", "--short", ref).Out
+	if m := versionConst.FindStringSubmatch(u.git(ctx, "show", ref+":"+versionFile).Out); m != nil {
+		if hash == "" {
+			return m[1]
+		}
+		return m[1] + "+" + hash
+	}
+	return hash
 }

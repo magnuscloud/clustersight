@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, getCachedAt, prefetchViews, subscribeCached } from "../lib/api";
 import { LiveProvider, useLive } from "../lib/live";
 import { useApi } from "../lib/useApi";
+import { versionLabel } from "../lib/app";
 import { AppControls } from "./AppControls";
 import { ContextSwitcher } from "./ContextSwitcher";
 import { NoCluster } from "./NoCluster";
@@ -237,7 +238,14 @@ export function Layout() {
           <div className="brand">
             <img src="/favicon.svg?v=cs1" alt="" width={30} height={30} />
             <div>
-              <strong>K-Vista</strong>
+              <strong>
+                K-Vista
+                {info.data?.version && (
+                  <em className="brand-version" title={info.data.commit && info.data.commit !== "none" ? `Commit ${info.data.commit}` : undefined}>
+                    {versionLabel(info.data.version)}
+                  </em>
+                )}
+              </strong>
               <span>Intelligent Kubernetes Operations</span>
             </div>
           </div>

@@ -119,7 +119,10 @@ export interface EventInfo {
 
 export interface Info {
   name: string;
+  /** K-Vista's version, e.g. "0.5.0" (shown at the top as v0.5.0). */
   version: string;
+  /** The commit it was built from, when known. */
+  commit?: string;
   readOnly: boolean;
   connected: boolean;
   live?: boolean;

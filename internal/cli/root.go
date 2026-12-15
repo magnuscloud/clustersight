@@ -13,6 +13,7 @@ import (
 	"github.com/magnuscloud/k-vista/internal/inspect"
 	"github.com/magnuscloud/k-vista/internal/kube"
 	"github.com/magnuscloud/k-vista/internal/onboard"
+	"github.com/magnuscloud/k-vista/internal/version"
 )
 
 // globalOptions are flags shared by every subcommand.
@@ -37,7 +38,9 @@ engineers find the root cause of operational problems.
 
 Phase 1 is strictly read-only: K-Vista never modifies your cluster.`,
 		SilenceUsage: true,
+		Version:      version.Build(),
 	}
+	root.SetVersionTemplate("kvista {{.Version}}\n")
 	pf := root.PersistentFlags()
 	pf.StringVar(&g.kubeconfig, "kubeconfig", "", "path to kubeconfig (defaults to $KUBECONFIG or ~/.kube/config, plus ~/.kvista/kubeconfig)")
 	pf.StringVar(&g.context, "context", "", "kubeconfig context to use")

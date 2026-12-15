@@ -132,8 +132,9 @@ func newVersionCommand() *cobra.Command {
 		Short: "Print the K-Vista version",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
-			fmt.Fprintf(cmd.OutOrStdout(), "kvista %s (commit %s, built %s)\n",
-				version.Version, version.Commit, version.Date)
+			// The first word after "kvista" is the build; the launcher and
+			// Update read it from here.
+			fmt.Fprintf(cmd.OutOrStdout(), "kvista %s (built %s)\n", version.Build(), version.Date)
 		},
 	}
 }

@@ -9,7 +9,7 @@
  *   node kvista.cjs build [--force] [--out <file>]
  *   node kvista.cjs aws login|discover|configure  connect EKS clusters through AWS SSO
  *   node kvista.cjs <kvista command> [flags]      e.g. health, nodes, pods -n app, events -w
- *   node kvista.cjs version
+ *   node kvista.cjs version (or --version)
  *
  * The engine is a Go binary (bin/kvista, with the web UI embedded). This
  * launcher builds it when it is missing or older than the source, then runs
@@ -71,7 +71,7 @@ Commands:
   clusters               Health and assessment of every context, side by side
   report [--format md|pdf --out <file>] [--scope health|assessment]
                          Export the health, root-cause and assessment report
-  version                Print the version
+  version, --version     Print the version (also shown at the top of the UI)
 
 Connect Amazon EKS clusters through AWS SSO (or use Connect AWS in the UI):
   aws login --start-url <url> --region <region>
@@ -159,9 +159,16 @@ function run(cmd, args, cwd, extraEnv = {}) {
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} failed (exit ${r.status})`);
 }
 
-function gitDescribe() {
-  const r = childProcess.spawnSync("git", ["describe", "--tags", "--always", "--dirty"], { cwd: ROOT, encoding: "utf8", windowsHide: true });
-  return r.status === 0 ? r.stdout.trim() : "dev";
+/**
+ * The commit this copy is on, for the build's version ("0.5.0+029325f"):
+ * the short hash, with "-dirty" when tracked files have changed since.
+ */
+function gitCommit() {
+  const git = (args) => childProcess.spawnSync("git", args, { cwd: ROOT, encoding: "utf8", windowsHide: true });
+  const r = git(["rev-parse", "--short", "HEAD"]);
+  if (r.status !== 0) return "none";
+  const st = git(["status", "--porcelain", "--untracked-files=no"]);
+  return r.stdout.trim() + (st.status === 0 && st.stdout.trim() ? "-dirty" : "");
 }
 
 /** True when web/node_modules is missing or older than package-lock.json (e.g. after an update). */
@@ -225,7 +232,8 @@ function build(log, out) {
   run("npm", ["run", "--silent", "--no-update-notifier", "build"], web);
   log("Building the engine...\n");
   const pkg = "github.com/magnuscloud/k-vista/internal/version";
-  const ldflags = `-s -w -X ${pkg}.Version=${gitDescribe()} -X ${pkg}.Date=${new Date().toISOString()}`;
+  // The version itself is in internal/version/version.go; the build adds the commit.
+  const ldflags = `-s -w -X ${pkg}.Commit=${gitCommit()} -X ${pkg}.Date=${new Date().toISOString()}`;
   const target = out ? path.resolve(out) : BUILD_BINARY;
   fs.mkdirSync(path.dirname(target), { recursive: true });
   run("go", ["build", "-trimpath", "-ldflags", ldflags, "-o", target, "./cmd/kvista"], ROOT, { CGO_ENABLED: "0" });
@@ -631,6 +639,12 @@ async function stopCommand(args, log, err, deps = {}) {
 // Command line
 // ---------------------------------------------------------------------------
 
+function runEngine(argv) {
+  const r = childProcess.spawnSync(BINARY, argv, { stdio: "inherit", windowsHide: true });
+  if (r.error) throw r.error;
+  return r.status ?? 1;
+}
+
 async function main(argv) {
   const log = (s) => process.stdout.write(s);
   const err = (s) => process.stderr.write(s);
@@ -644,6 +658,11 @@ async function main(argv) {
       case "--help":
         log(USAGE);
         return 0;
+      case "-v":
+      case "--version":
+        // Same as `version`: the engine prints the version it was built at.
+        ensureBuilt(log);
+        return runEngine(["version"]);
       case "ui":
         return await ui(args, log, err);
       case "stop":
@@ -658,9 +677,7 @@ async function main(argv) {
       default: {
         // Everything else goes to the engine CLI: health, nodes, pods, ...
         ensureBuilt(log);
-        const r = childProcess.spawnSync(BINARY, argv, { stdio: "inherit", windowsHide: true });
-        if (r.error) throw r.error;
-        return r.status ?? 1;
+        return runEngine(argv);
       }
     }
   } catch (e) {

@@ -4,6 +4,7 @@ import {
   AppError,
   rememberUpdate,
   showControls,
+  showVersion,
   takeUpdateOutcome,
   updateButton,
   updateTitle,
@@ -196,7 +197,7 @@ export function AppControls() {
           {u && u.commits.length > 0 && !inProgress && (
             <>
               <p className="muted small">
-                New on main{u.current ? ` (you have ${u.current})` : ""}:
+                New on main{u.current ? ` (you have ${showVersion(u.current)})` : ""}:
               </p>
               <ul className="update-list">
                 {u.commits.map((c) => (
@@ -224,7 +225,7 @@ export function AppControls() {
           {u?.can && !inProgress && (
             <p className="muted small">
               K-Vista gets the new code with git, rebuilds itself and restarts. If the new version doesn't build, it stays on{" "}
-              {u.current}.
+              {showVersion(u.current)}.
             </p>
           )}
         </Dialog>

@@ -300,3 +300,18 @@ func TestGitError(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestCheckReadsVersionFromMain(t *testing.T) {
+	local, upstream := repos(t)
+	u := &Updater{Dir: local, Current: "0.5.0+aaaaaaa"}
+	ctx := context.Background()
+	if err := os.MkdirAll(filepath.Join(upstream, "internal", "version"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, upstream, "internal/version/version.go", "package version\n\nconst Version = \"0.6.0\"\n", "new feature (0.6.0)")
+	run(t, upstream, "push", "-q", "origin", "main")
+	hash := run(t, upstream, "rev-parse", "--short", "HEAD")
+	if s := u.Check(ctx); s.Latest != "0.6.0+"+hash {
+		t.Fatalf("latest: got %q, want %q", s.Latest, "0.6.0+"+hash)
+	}
+}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { showControls, updateButton, updateOutcome, updateTitle, type AppStatus, type UpdateState } from "./app";
+import {
+  showControls,
+  showVersion,
+  updateButton,
+  updateOutcome,
+  updateTitle,
+  versionLabel,
+  type AppStatus,
+  type UpdateState,
+} from "./app";
 
 const update = (p: Partial<UpdateState>): UpdateState => ({
   kind: "current",
@@ -55,5 +64,22 @@ describe("app controls", () => {
     expect(updateOutcome("v2", null)).toBe("");
     expect(updateOutcome("v2", "v1")).toBe("K-Vista was updated from v1 to v2.");
     expect(updateOutcome("v1", "v1")).toContain("still runs v1");
+  });
+});
+
+describe("versions", () => {
+  it("shows a build as version and commit", () => {
+    expect(showVersion("0.5.0+029325f")).toBe("0.5.0 (029325f)");
+    expect(showVersion("0.5.0")).toBe("0.5.0");
+    expect(showVersion("")).toBe("");
+  });
+  it("labels the version at the top", () => {
+    expect(versionLabel("0.5.0")).toBe("v0.5.0");
+    expect(versionLabel("0.5.0+029325f")).toBe("v0.5.0");
+    expect(versionLabel(undefined)).toBe("");
+  });
+  it("names versions in the update texts", () => {
+    expect(updateTitle(update({ kind: "available", latest: "0.6.0+abc1234" }))).toBe("Update K-Vista to 0.6.0 (abc1234)?");
+    expect(updateOutcome("0.6.0+abc1234", "0.5.0+029325f")).toBe("K-Vista was updated from 0.5.0 (029325f) to 0.6.0 (abc1234).");
   });
 });
