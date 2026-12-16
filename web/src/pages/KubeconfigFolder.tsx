@@ -2,7 +2,15 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
-import { folderCounts, folderInUse, lockedReason } from "../lib/kubeFolder";
+import {
+  folderChecking,
+  folderCounts,
+  folderInUse,
+  lockedReason,
+  type SigninTone,
+  signinStatus,
+  validUntil,
+} from "../lib/kubeFolder";
 import type { KubeconfigFolderStatus } from "../lib/types";
 import { useApi } from "../lib/useApi";
 
@@ -18,6 +26,15 @@ export function KubeconfigFolder() {
   useEffect(() => {
     if (status.data) setSaved(undefined); // a fresh read wins
   }, [status.data]);
+  // While clusters are being checked, look again every two seconds so each
+  // one's sign-in shows as soon as its check ends.
+  const checking = folderChecking(st);
+  const { reload } = status;
+  useEffect(() => {
+    if (!checking) return;
+    const id = window.setInterval(reload, 2000);
+    return () => window.clearInterval(id);
+  }, [checking, reload]);
 
   return (
     <section className="page setup">
@@ -251,6 +268,8 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
             <tr>
               <th>File</th>
               <th>Cluster in K-Vista</th>
+              <th>Sign-in</th>
+              <th>Valid until</th>
               <th />
             </tr>
           </thead>
@@ -259,7 +278,7 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
               f.skipped ? (
                 <tr key={f.name}>
                   <td className="mono">{f.name}</td>
-                  <td className="muted" colSpan={2}>
+                  <td className="muted" colSpan={4}>
                     Skipped: {f.skipped}
                   </td>
                 </tr>
@@ -270,6 +289,7 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
                     <td>
                       <strong>{c}</strong>
                     </td>
+                    <SigninCells st={st} name={c} />
                     <td className="row-actions">
                       <button
                         type="button"
@@ -287,11 +307,51 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
           </tbody>
         </table>
       )}
+      {st.files.some((f) => !f.skipped) && (
+        <p className="muted small">
+          K-Vista checks each cluster in the background, reading only. Valid
+          until is when the AWS SSO sign-in ends, read from the AWS CLI's
+          sign-in cache on this machine (<code>~/.aws/sso/cache</code>); the
+          token <code>aws eks get-token</code> makes from it lasts only 15
+          minutes and is renewed as needed. Other sign-ins show a dash; hover
+          over a cell for more.
+        </p>
+      )}
       {error && (
         <div className="alert" role="alert">
           <strong>Could not connect.</strong> {error}
         </div>
       )}
     </div>
+  );
+}
+
+const TONE_TEXT: Record<SigninTone, string> = {
+  healthy: "tone-text-ok",
+  warning: "tone-text-warn",
+  critical: "tone-text-bad",
+  unknown: "muted",
+};
+
+/** The sign-in and valid-until cells of one folder cluster. */
+function SigninCells({ st, name }: { st: KubeconfigFolderStatus; name: string }) {
+  const c = st.clusters?.[name];
+  const now = new Date();
+  const until = validUntil(c, now);
+  const status = st.overridden
+    ? { label: "Not used this run", tone: "unknown" as const, detail: undefined }
+    : signinStatus(c, now);
+  return (
+    <>
+      <td>
+        <span className={`badge badge-${status.tone}`} title={status.detail}>
+          {status.label}
+        </span>
+      </td>
+      <td title={until.detail}>
+        <span className={until.tone ? TONE_TEXT[until.tone] : "muted"}>{until.text}</span>
+        {until.sub && <div className="muted small">{until.sub}</div>}
+      </td>
+    </>
   );
 }

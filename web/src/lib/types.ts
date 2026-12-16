@@ -568,6 +568,8 @@ export interface ClusterCheck {
   context: string;
   state: "checking" | "ok" | "failed";
   message?: string;
+  /** Sorts a failure, for the folder page's sign-in column. */
+  reason?: "signin_expired" | "tunnel_closed" | "unreachable" | "denied" | "no_tool" | "error";
   checkedAt?: string;
   tookMs?: number;
 }
@@ -1060,4 +1062,39 @@ export interface KubeconfigFolderStatus {
   wayfinder?: string;
   /** The --kubeconfig file used instead of the folder for this run. */
   overridden?: string;
+  /** Sign-in state of each cluster in the folder, by its name in K-Vista. */
+  clusters?: Record<string, FolderCluster>;
+}
+
+/** How a kubeconfig user signs in, read without running anything. */
+export interface SigninInfo {
+  method:
+    | "aws-sso"
+    | "aws-keys"
+    | "aws-process"
+    | "aws"
+    | "azure"
+    | "gcloud"
+    | "exec"
+    | "token"
+    | "cert"
+    | "other"
+    | "none";
+  /** The AWS profile the cluster's token is made with. */
+  profile?: string;
+  ssoSession?: string;
+  /** When the AWS SSO sign-in's token ends. */
+  validUntil?: string;
+  /** The AWS CLI renews that token by itself until the SSO session ends. */
+  renews?: boolean;
+  /** An SSO profile with no sign-in saved on this machine. */
+  notSignedIn?: boolean;
+  note?: string;
+}
+
+export interface FolderCluster {
+  /** K-Vista is connected to it now. */
+  active?: boolean;
+  check?: ClusterCheck;
+  signin: SigninInfo;
 }

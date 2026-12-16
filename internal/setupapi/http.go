@@ -189,7 +189,11 @@ func (s *Service) Handler() http.Handler {
 	// A folder of kubeconfig files (such as Wayfinder's) merged in, one
 	// cluster per file. Only the setting is written, never the files.
 	mux.HandleFunc("GET "+Prefix+"kubeconfig-folder", func(w http.ResponseWriter, _ *http.Request) {
-		reply(w, s.KubeconfigFolder(), nil)
+		st := s.KubeconfigFolder()
+		if s.checkFolderClusters(st) {
+			st = s.KubeconfigFolder() // show the checks just started
+		}
+		reply(w, st, nil)
 	})
 	mux.HandleFunc("POST "+Prefix+"kubeconfig-folder", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

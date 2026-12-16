@@ -1,14 +1,18 @@
 package setupapi
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/magnuscloud/k-vista/internal/kube"
+	"github.com/magnuscloud/k-vista/internal/signin"
 )
 
 const oneCluster = `apiVersion: v1
@@ -97,5 +101,80 @@ func TestKubeconfigFolderEndpoints(t *testing.T) {
 	rec = request(h, http.MethodPost, Prefix+"kubeconfig-folder", `{"folder":""}`, jsonHdr)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "--kubeconfig-dir") {
 		t.Fatalf("flag: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A folder of two AWS clusters (one SSO sign-in still valid, one with no
+// sign-in saved) and one with a fixed token: the folder page says how each
+// signs in and, for SSO, until when, and starts background checks.
+func TestKubeconfigFolderSignin(t *testing.T) {
+	t.Setenv(kube.FolderEnv, "")
+	s := newService(t)
+	home := t.TempDir()
+	s.SigninEnv = &signin.Env{Home: home, Getenv: func(string) string { return "" }}
+	write := func(p, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(home, ".aws", "config"), "[profile acme]\nsso_session = acme\n[sso-session acme]\nsso_start_url = https://acme.awsapps.com/start\n[profile beta]\nsso_session = beta\n[sso-session beta]\nsso_start_url = https://beta.awsapps.com/start\n")
+	sum := sha1.Sum([]byte("acme"))
+	write(filepath.Join(home, ".aws", "sso", "cache", hex.EncodeToString(sum[:])+".json"),
+		`{"startUrl":"https://acme.awsapps.com/start","accessToken":"SECRET-TOKEN","expiresAt":"2030-01-02T03:04:05Z"}`)
+	eks := func(profile string) string {
+		return `apiVersion: v1
+kind: Config
+clusters:
+- name: c
+  cluster: {server: "https://127.0.0.1:1"}
+contexts:
+- name: c
+  context: {cluster: c, user: u}
+users:
+- name: u
+  user:
+    exec:
+      apiVersion: client.authentication.k8s.io/v1beta1
+      command: aws
+      args: [eks, get-token, --cluster-name, c]
+      env:
+      - {name: AWS_PROFILE, value: ` + profile + `}
+`
+	}
+	folder := t.TempDir()
+	write(filepath.Join(folder, "acme--prod.yaml"), eks("acme"))
+	write(filepath.Join(folder, "beta--dev.yaml"), eks("beta"))
+	write(filepath.Join(folder, "lab.yaml"), oneCluster)
+	s.Conn.SetFolder(folder, "saved")
+
+	rec := request(s.Handler(), http.MethodGet, Prefix+"kubeconfig-folder", "", nil)
+	if strings.Contains(rec.Body.String(), "SECRET") {
+		t.Fatalf("a token leaked: %s", rec.Body)
+	}
+	var st FolderStatus
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &st) != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	acme, beta, lab := st.Clusters["acme--prod"], st.Clusters["beta--dev"], st.Clusters["lab"]
+	if acme.Signin.Method != signin.AWSSSO || acme.Signin.Profile != "acme" || acme.Signin.ValidUntil == nil ||
+		!acme.Signin.ValidUntil.Equal(time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)) {
+		t.Errorf("acme: %+v", acme.Signin)
+	}
+	if beta.Signin.Method != signin.AWSSSO || !beta.Signin.NotSignedIn || beta.Signin.ValidUntil != nil {
+		t.Errorf("beta: %+v", beta.Signin)
+	}
+	if lab.Signin.Method != signin.Token {
+		t.Errorf("lab: %+v", lab.Signin)
+	}
+	// Each cluster without a result is checked in the background, and the
+	// reply already shows the checks running.
+	for name, c := range st.Clusters {
+		if c.Check == nil {
+			t.Errorf("%s: no check started", name)
+		}
 	}
 }

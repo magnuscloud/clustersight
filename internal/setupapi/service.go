@@ -10,6 +10,7 @@ package setupapi
 import (
 	"context"
 	"errors"
+	"github.com/magnuscloud/k-vista/internal/signin"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -32,6 +33,9 @@ type Service struct {
 	Tools   func(context.Context) []onboard.Tool
 	Look    func(string) string
 	BaseCtx context.Context
+	// SigninEnv is where AWS config and SSO cache files are read for the
+	// kubeconfig folder page; nil means this machine's home folder.
+	SigninEnv *signin.Env
 
 	mu        sync.Mutex // guards state file writes and the jobs below
 	login     loginJob

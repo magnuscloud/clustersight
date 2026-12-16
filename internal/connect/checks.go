@@ -14,9 +14,12 @@ import (
 
 // ClusterCheck is the last connection check of one cluster context.
 type ClusterCheck struct {
-	Context   string    `json:"context"`
-	State     string    `json:"state"` // checking, ok, failed
-	Message   string    `json:"message,omitempty"`
+	Context string `json:"context"`
+	State   string `json:"state"` // checking, ok, failed
+	Message string `json:"message,omitempty"`
+	// Reason sorts a failure: signin_expired, tunnel_closed, unreachable,
+	// denied, no_tool or error. Empty unless State is failed.
+	Reason    string    `json:"reason,omitempty"`
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
 	TookMS    int64     `json:"tookMs,omitempty"`
 }
@@ -62,6 +65,12 @@ func (m *Manager) CheckClusters(contexts []string) {
 		}
 		contexts = kept
 	}
+	servers := map[string]string{}
+	if list, _, err := kube.Contexts(m.KubeOptions()); err == nil {
+		for _, c := range list {
+			servers[c.Name] = c.Server
+		}
+	}
 	var todo []string
 	for _, c := range contexts {
 		if cur, ok := m.Checks()[c]; ok && cur.State == "checking" {
@@ -89,6 +98,7 @@ func (m *Manager) CheckClusters(contexts []string) {
 				res := ClusterCheck{Context: name, State: "ok", CheckedAt: time.Now().UTC(), TookMS: time.Since(start).Milliseconds()}
 				if err != nil {
 					res.State, res.Message = "failed", m.explainFor(name, err).Error()
+					res.Reason = failureReason(servers[name], err)
 				}
 				m.setCheck(res)
 			}(name)
@@ -109,6 +119,36 @@ func explainConnect(err error) string {
 		return "Your AWS sign-in has expired. Sign in again above."
 	}
 	return msg
+}
+
+// failureReason sorts a failed connection to a cluster whose API server is
+// server, from the error itself (not the explained message):
+//
+//   - tunnel_closed: the server is on this machine (a local tunnel, such as
+//     Wayfinder's SSM tunnel) and nothing answers there;
+//   - no_tool: the sign-in command (aws, az, kubelogin…) is not installed;
+//   - signin_expired: the sign-in command failed or said the sign-in ended;
+//   - denied: the API server answered but refused these credentials;
+//   - unreachable: the API server did not answer;
+//   - error: anything else.
+func failureReason(server string, err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	switch {
+	case contains(msg, "executable file not found", "not found in %PATH%", "no such file or directory") && contains(msg, "exec", "getting credentials"):
+		return "no_tool"
+	case contains(msg, "getting credentials", "exec plugin", "exec: ", "Token has expired", "token has expired", "SSO session", "expired"):
+		return "signin_expired"
+	case kube.IsLoopback(server) && contains(msg, "refused", "connectex", "EOF", "reset by peer", "no answer", "i/o timeout", "deadline exceeded"):
+		return "tunnel_closed"
+	case contains(msg, "Unauthorized", "You must be logged in", "Forbidden"):
+		return "denied"
+	case contains(msg, "no answer", "i/o timeout", "timeout", "no such host", "connection refused", "unreachable", "dial tcp", "deadline exceeded", "EOF", "connectex"):
+		return "unreachable"
+	}
+	return "error"
 }
 
 func contains(s string, subs ...string) bool {
@@ -269,7 +309,7 @@ func (m *Manager) upkeep(c *conn) {
 		}
 		c.nextTry = time.Now().Add(back)
 		m.log.Warn("could not reopen the SSM tunnel", "context", c.name, "err", err, "retry_in", back.String())
-		m.setCheck(ClusterCheck{Context: c.name, State: "failed", Message: err.Error(), CheckedAt: time.Now().UTC()})
+		m.setCheck(ClusterCheck{Context: c.name, State: "failed", Message: err.Error(), Reason: "tunnel_closed", CheckedAt: time.Now().UTC()})
 		return
 	}
 	c.failures = 0

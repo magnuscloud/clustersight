@@ -220,3 +220,28 @@ func TestExplicitKubeconfigWinsOverFolder(t *testing.T) {
 		t.Fatalf("%+v %v", list, err)
 	}
 }
+
+func TestFailureReason(t *testing.T) {
+	cases := []struct {
+		server, msg, want string
+	}{
+		{"https://localhost:6443", "Get \"https://localhost:6443/version\": dial tcp [::1]:6443: connectex: No connection could be made because the target machine actively refused it.", "tunnel_closed"},
+		{"https://127.0.0.1:4443", "dial tcp 127.0.0.1:4443: connect: connection refused", "tunnel_closed"},
+		{"https://ABC.gr7.eu-west-1.eks.amazonaws.com", "Get \"https://ABC/version\": getting credentials: exec: executable aws failed with exit code 255", "signin_expired"},
+		{"https://ABC.gr7.eu-west-1.eks.amazonaws.com", "Error when retrieving token from sso: Token has expired and refresh failed", "signin_expired"},
+		{"https://x.example", "getting credentials: exec: executable aws not found\n\nexec: \"aws\": executable file not found in %PATH%", "no_tool"},
+		{"https://x.example", "the server has asked for the client to provide credentials (Unauthorized)", "denied"},
+		{"https://x.example", "Forbidden: User cannot list namespaces", "denied"},
+		{"https://x.example", "Get \"https://x.example/version\": dial tcp 10.0.0.5:443: i/o timeout", "unreachable"},
+		{"https://x.example", "dial tcp: lookup x.example: no such host", "unreachable"},
+		{"https://x.example", "something odd", "error"},
+	}
+	for _, c := range cases {
+		if got := failureReason(c.server, errors.New(c.msg)); got != c.want {
+			t.Errorf("%q: got %s, want %s", c.msg, got, c.want)
+		}
+	}
+	if failureReason("https://x.example", nil) != "" {
+		t.Error("no error should give no reason")
+	}
+}

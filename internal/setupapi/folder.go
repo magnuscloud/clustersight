@@ -5,8 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"time"
 
+	"github.com/magnuscloud/k-vista/internal/connect"
 	"github.com/magnuscloud/k-vista/internal/kube"
+	"github.com/magnuscloud/k-vista/internal/signin"
 )
 
 // FolderStatus is the kubeconfig folder setting and what K-Vista found in it.
@@ -24,6 +28,20 @@ type FolderStatus struct {
 	// Overridden is the kubeconfig file given with --kubeconfig for this
 	// run, which K-Vista uses instead of the folder; "" otherwise.
 	Overridden string `json:"overridden,omitempty"`
+	// Clusters says, for each cluster in the folder (by its name in
+	// K-Vista), whether it is signed in and until when.
+	Clusters map[string]FolderCluster `json:"clusters,omitempty"`
+}
+
+// FolderCluster is what K-Vista knows about signing in to one folder cluster.
+type FolderCluster struct {
+	// Active is true while K-Vista is connected to this cluster.
+	Active bool `json:"active,omitempty"`
+	// Check is the last background connection check, nil before the first.
+	Check *connect.ClusterCheck `json:"check,omitempty"`
+	// Signin is how the cluster signs in, read from its kubeconfig user and,
+	// for AWS SSO, the AWS CLI's SSO cache. No token is ever included.
+	Signin signin.Info `json:"signin"`
 }
 
 // KubeconfigFolder reports the folder in use and the files in it.
@@ -46,8 +64,50 @@ func (s *Service) KubeconfigFolder() *FolderStatus {
 	out.Files = f.Files
 	if len(f.Config.Contexts) == 0 {
 		out.Error = "no kubeconfig files with contexts in this folder"
+		return out
+	}
+	env := signin.Default()
+	if s.SigninEnv != nil {
+		env = *s.SigninEnv
+	}
+	checks := s.Conn.Checks()
+	active := s.Conn.ContextName()
+	out.Clusters = make(map[string]FolderCluster, len(f.Config.Contexts))
+	for name, c := range f.Config.Contexts {
+		fc := FolderCluster{Signin: signin.Describe(f.Config.AuthInfos[c.AuthInfo], env)}
+		if out.Overridden == "" {
+			// The checks and connection are about the folder's clusters
+			// only while the folder is in use.
+			fc.Active = name == active
+			if ck, ok := checks[name]; ok {
+				fc.Check = &ck
+			}
+		}
+		out.Clusters[name] = fc
 	}
 	return out
+}
+
+// checkFolderClusters starts background checks of the folder's clusters that
+// have none yet, or whose check failed over a minute ago, so the folder page
+// can show which are signed in. Checks only read.
+// It returns whether any check was started.
+func (s *Service) checkFolderClusters(st *FolderStatus) bool {
+	if st == nil || st.Overridden != "" || len(st.Clusters) == 0 {
+		return false
+	}
+	var due []string
+	for name, c := range st.Clusters {
+		if c.Active {
+			continue
+		}
+		if c.Check == nil || (c.Check.State == "failed" && time.Since(c.Check.CheckedAt) > time.Minute) {
+			due = append(due, name)
+		}
+	}
+	sort.Strings(due)
+	s.Conn.CheckClusters(due)
+	return len(due) > 0
 }
 
 // SetKubeconfigFolder saves the folder ("" forgets it) and starts using it:

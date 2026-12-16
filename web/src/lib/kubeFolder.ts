@@ -1,6 +1,6 @@
 // Pure helpers for the Kubeconfig folder page, kept out of the component so
 // they can be unit tested.
-import type { KubeconfigFolderStatus } from "./types";
+import type { FolderCluster, KubeconfigFolderStatus } from "./types";
 
 /** How many files and clusters the folder gave, for the summary line. */
 export function folderCounts(st: KubeconfigFolderStatus): {
@@ -57,4 +57,118 @@ export function originLabel(c: { source: string; file?: string }): string {
     return `From ${c.file} in your kubeconfig folder`;
   if (c.source === "aws") return "Set up through AWS sign-in";
   return "From your kubeconfig";
+}
+
+export type SigninTone = "healthy" | "warning" | "critical" | "unknown";
+
+/** The sign-in column for one folder cluster. */
+export interface SigninStatus {
+  label: string;
+  tone: SigninTone;
+  /** More detail, shown on hover. */
+  detail?: string;
+}
+
+const FAILED: Record<string, { label: string; tone: SigninTone }> = {
+  signin_expired: { label: "Sign-in expired", tone: "critical" },
+  tunnel_closed: { label: "Tunnel closed", tone: "warning" },
+  unreachable: { label: "Unreachable", tone: "critical" },
+  denied: { label: "No access", tone: "critical" },
+  no_tool: { label: "Sign-in tool missing", tone: "critical" },
+  error: { label: "Could not connect", tone: "critical" },
+};
+
+/** Whether an SSO token's end has passed and will not renew by itself. */
+function ssoEnded(c: FolderCluster, now: Date): boolean {
+  const until = c.signin.validUntil ? Date.parse(c.signin.validUntil) : NaN;
+  return !c.signin.renews && !Number.isNaN(until) && until <= now.getTime();
+}
+
+/**
+ * Whether one folder cluster is signed in, from its last background check.
+ * An AWS SSO sign-in whose token has ended, and will not renew by itself,
+ * reads as expired even when the last check (made earlier) passed.
+ */
+export function signinStatus(c: FolderCluster | undefined, now: Date = new Date()): SigninStatus {
+  if (!c) return { label: "Not checked yet", tone: "unknown" };
+  if (ssoEnded(c, now))
+    return {
+      label: "Sign-in expired",
+      tone: "critical",
+      detail: "The AWS SSO sign-in has ended. Sign in again (aws sso login, or through Wayfinder).",
+    };
+  if (c.signin.notSignedIn && c.check?.state !== "ok" && !c.active)
+    return {
+      label: "Not signed in",
+      tone: "critical",
+      detail: "There is no AWS SSO sign-in for this profile on this machine. Sign in (aws sso login, or through Wayfinder).",
+    };
+  if (c.active) return { label: "Signed in", tone: "healthy", detail: "Connected now." };
+  const ck = c.check;
+  if (!ck) return { label: "Not checked yet", tone: "unknown" };
+  if (ck.state === "checking") return { label: "Checking…", tone: "unknown" };
+  if (ck.state === "ok") return { label: "Signed in", tone: "healthy", detail: ck.checkedAt ? `Checked ${new Date(ck.checkedAt).toLocaleTimeString()}` : undefined };
+  const f = FAILED[ck.reason ?? "error"] ?? FAILED.error;
+  return { ...f, detail: ck.message };
+}
+
+/** A time as "9:30 PM" today, or "17 Dec, 9:30 AM" on another day. */
+export function shortTime(at: Date, now: Date = new Date()): string {
+  const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (at.toDateString() === now.toDateString()) return time;
+  const day = at.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return `${day}, ${time}`;
+}
+
+/** The valid-until column for one folder cluster. */
+export interface ValidUntil {
+  text: string;
+  /** A second, quieter line. */
+  sub?: string;
+  tone?: SigninTone;
+  /** More detail, shown on hover. */
+  detail?: string;
+}
+
+const NO_END: Record<string, string> = {
+  "aws-keys": "AWS access keys do not end by themselves.",
+  "aws-process": "This AWS profile gets its sign-in from a command (credential_process), which does not say when it ends.",
+  aws: "This AWS profile is not set up with SSO, so there is no sign-in end to show.",
+  azure: "Azure sign-ins are shown with their status only.",
+  gcloud: "Google Cloud sign-ins are shown with their status only.",
+  exec: "This cluster signs in with its own command, which does not say when the sign-in ends.",
+  token: "A fixed token in the kubeconfig. Its end, if any, is not known to K-Vista.",
+  cert: "A client certificate in the kubeconfig.",
+  other: "This sign-in does not say when it ends.",
+  none: "This kubeconfig has no sign-in.",
+};
+
+/**
+ * Until when one folder cluster's sign-in lasts. Only AWS SSO keeps its end
+ * where K-Vista can read it; others show a dash, with why on hover.
+ */
+export function validUntil(c: FolderCluster | undefined, now: Date = new Date()): ValidUntil {
+  if (!c) return { text: "—" };
+  const s = c.signin;
+  const who = s.profile ? `AWS profile ${s.profile}` : "";
+  if (s.method !== "aws-sso")
+    return { text: "—", detail: [NO_END[s.method] ?? NO_END.other, who, s.note].filter(Boolean).join(" ") };
+  if (s.notSignedIn || !s.validUntil)
+    return { text: "Not signed in", tone: "critical", detail: [who, s.note].filter(Boolean).join(": ") };
+  const at = new Date(s.validUntil);
+  const passed = at.getTime() <= now.getTime();
+  if (s.renews) {
+    const detail = `${who}. The AWS CLI renews this sign-in's token by itself until the SSO session ends; the session's own end is set in IAM Identity Center and is not saved on this machine.`;
+    if (passed) return { text: "Renews on next use", sub: "SSO session", detail };
+    return { text: shortTime(at, now), sub: "renews by itself", tone: "healthy", detail };
+  }
+  const detail = `${who}. The AWS SSO sign-in ends then; sign in again after that (aws sso login, or through Wayfinder).`;
+  if (passed) return { text: "Expired", sub: shortTime(at, now), tone: "critical", detail };
+  const soon = at.getTime() - now.getTime() < 60 * 60 * 1000;
+  return { text: shortTime(at, now), sub: soon ? "less than an hour left" : undefined, tone: soon ? "warning" : "healthy", detail };
+}
+
+/** Whether any folder cluster's check is still running. */
+export function folderChecking(st?: KubeconfigFolderStatus): boolean {
+  return Object.values(st?.clusters ?? {}).some((c) => c.check?.state === "checking");
 }

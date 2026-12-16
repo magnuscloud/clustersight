@@ -241,6 +241,8 @@ How the files are read:
 - Relative certificate and command paths are relative to the file. The files are only read, never changed.
 - Clusters that sign in by running `aws`, `az` or `gcloud` (as Wayfinder's do) still need that sign-in to be valid on this machine.
 - A private cluster that Wayfinder reaches through an SSM tunnel points at `https://localhost:<port>` and answers only while its tunnel is open (`node wayfinder.cjs kube <account> <cluster>`). When nothing answers there, K-Vista says so and tells you to open the tunnel in Wayfinder.
+- The page's **Sign-in** column shows, for each cluster, the result of a read-only background check: Signed in, Sign-in expired (the `aws`/`az` command failed), Tunnel closed (nothing answers on the local tunnel port), Unreachable, No access (the API server refused the role), Sign-in tool missing, or Checking. Failed checks are tried again after a minute while the page is open.
+- The **Valid until** column shows, for clusters that sign in with an AWS SSO profile, when that sign-in ends. K-Vista finds the profile in the kubeconfig (`AWS_PROFILE` in the command's env, or `--profile`), looks it up in `~/.aws/config` (or `AWS_CONFIG_FILE`; on Windows `%USERPROFILE%\.aws`), and reads `expiresAt` from the matching file in `~/.aws/sso/cache`. Tokens are never read out or shown. With an `sso-session` the AWS CLI renews the token by itself until the SSO session ends, which IAM Identity Center sets and does not save on the machine, so the column says it renews. Access keys, Azure, Google Cloud and other sign-ins show a dash.
 
 ---
 
