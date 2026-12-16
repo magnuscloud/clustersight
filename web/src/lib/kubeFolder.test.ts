@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanReason,
+  closedTunnels,
   folderChecking,
   folderCounts,
   folderInUse,
@@ -178,6 +179,22 @@ describe("opening a Wayfinder tunnel", () => {
     expect(hasLocalClusters(undefined)).toBe(false);
     expect(hasLocalClusters(st({ clusters: { a: { ...base, local: false } } }))).toBe(false);
     expect(hasLocalClusters(st({ clusters: { a: { ...base, local: false }, b: base } }))).toBe(true);
+  });
+
+  it("lists the clusters whose tunnels are closed, in the page's order", () => {
+    const folder = st({
+      files: [
+        { name: "b.yaml", contexts: ["b"] },
+        { name: "notes.txt", skipped: "not a kubeconfig" },
+        { name: "a.yaml", contexts: ["a"] },
+        { name: "c.yaml", contexts: ["c"] },
+        { name: "d.yaml", contexts: ["d"] },
+      ],
+      clusters: { a: base, b: base, c: { ...base, active: true }, d: { ...base, local: false } },
+    });
+    expect(closedTunnels(folder)).toEqual(["b", "a"]);
+    expect(closedTunnels({ ...folder, overridden: "/tmp/k.yaml" })).toEqual([]);
+    expect(closedTunnels(undefined)).toEqual([]);
   });
 
   it("cleans a reason as Wayfinder would", () => {

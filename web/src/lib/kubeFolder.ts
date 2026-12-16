@@ -215,3 +215,17 @@ export function cleanReason(s: string): string {
 export function hasLocalClusters(st?: KubeconfigFolderStatus): boolean {
   return Object.values(st?.clusters ?? {}).some((c) => c.local);
 }
+
+/**
+ * The folder clusters whose tunnels are closed, in the page's order, for
+ * Open all tunnels.
+ */
+export function closedTunnels(st?: KubeconfigFolderStatus): string[] {
+  if (!st || st.overridden) return [];
+  const out: string[] = [];
+  for (const f of st.files) {
+    if (f.skipped) continue;
+    for (const c of f.contexts ?? []) if (needsTunnel(st.clusters?.[c])) out.push(c);
+  }
+  return out;
+}

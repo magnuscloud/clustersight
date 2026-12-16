@@ -1,8 +1,9 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
 import {
+  closedTunnels,
   folderChecking,
   folderCounts,
   folderInUse,
@@ -241,6 +242,19 @@ interface Waiting {
   job: TunnelJob;
 }
 
+/** Open all tunnels, as it goes. */
+interface Batch {
+  total: number;
+  done: number;
+  current?: string;
+  failed: { context: string; message: string }[];
+  /** Production clusters still waiting for a reason. */
+  prod: string[];
+  running: boolean;
+}
+
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
 function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged: () => void }) {
   const nav = useNavigate();
   const [busy, setBusy] = useState<string>();
@@ -294,6 +308,52 @@ function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged:
     else void connect(context);
   };
 
+  // Open all tunnels: one cluster at a time, each waiting for its tunnel
+  // before the next starts, so Wayfinder gives each its own local port.
+  // Production clusters answer 409 without opening anything; they are
+  // gathered and asked one reason for together, then opened with it.
+  const [batch, setBatch] = useState<Batch>();
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const closed = closedTunnels(st);
+  const openAll = async (list: string[], reason = "") => {
+    setError(undefined);
+    setOffer(undefined);
+    setAsk(undefined);
+    const b: Batch = { total: list.length, done: 0, failed: [], prod: [], running: true };
+    setBatch({ ...b });
+    for (const context of list) {
+      if (!alive.current) return;
+      b.current = context;
+      setBatch({ ...b });
+      try {
+        let job = await setup.openTunnel(context, reason);
+        onChanged();
+        while (job.state === "opening" && alive.current) {
+          await sleep(1500);
+          job = await setup.tunnelJob(context);
+        }
+        if (job.state === "failed") b.failed.push({ context, message: job.message ?? "The tunnel did not open." });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409 && !reason) b.prod.push(context);
+        else b.failed.push({ context, message: e instanceof Error ? e.message : String(e) });
+      }
+      b.done++;
+      setBatch({ ...b });
+    }
+    b.current = undefined;
+    b.running = false;
+    if (alive.current) {
+      setBatch({ ...b });
+      onChanged();
+    }
+  };
+
   // Watch the tunnel until Wayfinder has it open, then connect.
   const watching = waiting?.context;
   useEffect(() => {
@@ -327,6 +387,7 @@ function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged:
 
   const label = (c: string) => {
     if (busy === c) return "Connecting…";
+    if (batch?.current === c) return "Opening tunnel…";
     if (waiting?.context === c) return "Waiting for tunnel…";
     return needsTunnel(st.clusters?.[c]) ? "Open tunnel" : "Open";
   };
@@ -347,6 +408,34 @@ function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged:
             ? "Not used this run, because a kubeconfig file was given with --kubeconfig."
             : "These are the only clusters on the Clusters page and in the cluster switcher."}
         </p>
+      )}
+      {(closed.length > 0 || batch) && (
+        <div className="form-row">
+          <button
+            type="button"
+            className="btn"
+            disabled={!!busy || !!waiting || !!batch?.running || closed.length === 0}
+            title="Asks Wayfinder to open each closed tunnel, one after another, each in a window of its own"
+            onClick={() => void openAll(closed)}
+          >
+            {batch?.running ? `Opening ${batch.done + 1} of ${batch.total}…` : `Open all tunnels (${closed.length})`}
+          </button>
+          {batch?.running && batch.current && (
+            <span className="muted small">
+              Waiting for {batch.current}. Each tunnel gets a Wayfinder window; keep them open.
+            </span>
+          )}
+        </div>
+      )}
+      {batch && !batch.running && <BatchResult batch={batch} onClose={() => setBatch(undefined)} />}
+      {batch && !batch.running && batch.prod.length > 0 && (
+        <ReasonForm
+          context={batch.prod.length === 1 ? batch.prod[0] : `${batch.prod.length} production clusters`}
+          message={`${batch.prod.join(", ")} ${batch.prod.length === 1 ? "is in a production account" : "are in production accounts"} in Wayfinder, which needs a reason or ticket for every connection. The reason you give is used for ${batch.prod.length === 1 ? "it" : "each of them"}`}
+          busy={false}
+          onSubmit={(r) => void openAll(batch.prod, r)}
+          onCancel={() => setBatch({ ...batch, prod: [] })}
+        />
       )}
       {st.files.length > 0 && (
         <table>
@@ -380,7 +469,7 @@ function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged:
                       <button
                         type="button"
                         className="btn btn-small"
-                        disabled={!!busy || !!waiting || !!st.overridden}
+                        disabled={!!busy || !!waiting || !!batch?.running || !!st.overridden}
                         title={
                           needsTunnel(st.clusters?.[c])
                             ? "Asks Wayfinder to open this cluster's tunnel, then connects"
@@ -436,6 +525,34 @@ function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged:
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** What Open all tunnels did, once it has gone through every cluster. */
+function BatchResult({ batch, onClose }: { batch: Batch; onClose: () => void }) {
+  const opened = batch.done - batch.failed.length - batch.prod.length;
+  return (
+    <div className={batch.failed.length ? "alert" : "alert alert-info"} role="status">
+      <strong>
+        {opened} of {batch.total} tunnel{batch.total === 1 ? "" : "s"} opened.
+      </strong>{" "}
+      {opened > 0 && "Keep their Wayfinder windows open while you use the clusters, then choose Open on one."}
+      {batch.failed.length > 0 && (
+        <ul className="small">
+          {batch.failed.map((f) => (
+            <li key={f.context}>
+              <strong>{f.context}:</strong> {f.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      {batch.prod.length > 0 && <p className="small">The production clusters wait for a reason below.</p>}
+      <p>
+        <button type="button" className="btn btn-small" onClick={onClose}>
+          Close
+        </button>
+      </p>
     </div>
   );
 }
