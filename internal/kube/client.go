@@ -89,6 +89,21 @@ func New(opts Options) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	return fromConfig(cfg, ctxName)
+}
+
+// NewFromRest returns a client for a cluster whose configuration K-Vista
+// built itself (for example, an AKS cluster signed in with Microsoft Entra).
+// name is the context name the client reports.
+func NewFromRest(cfg *rest.Config, name string) (*Client, error) {
+	if cfg == nil {
+		return nil, errors.New("no cluster configuration")
+	}
+	c := rest.CopyConfig(cfg)
+	return fromConfig(c, name)
+}
+
+func fromConfig(cfg *rest.Config, ctxName string) (*Client, error) {
 	cfg.UserAgent = "kvista"
 	// Conservative client-side rate limits: K-Vista is read-heavy and must
 	// never put pressure on the API server it is diagnosing.

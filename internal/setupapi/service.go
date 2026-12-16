@@ -10,6 +10,7 @@ package setupapi
 import (
 	"context"
 	"errors"
+	"github.com/magnuscloud/k-vista/internal/azsignin"
 	"github.com/magnuscloud/k-vista/internal/signin"
 	"github.com/magnuscloud/k-vista/internal/wayfinder"
 	"log/slog"
@@ -52,6 +53,11 @@ type Service struct {
 
 	toolsCache []onboard.Tool
 	toolsAt    time.Time
+
+	// Azure is K-Vista's own Azure sign-in client (set in tests to a fake).
+	Azure *azsignin.Client
+	azMu  sync.Mutex // guards az
+	az    azureState
 }
 
 type loginJob struct {

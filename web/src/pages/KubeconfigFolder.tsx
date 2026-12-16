@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, prefetchViews, setup } from "../lib/api";
+import { AzureSignIn } from "../components/AzureSignIn";
 import { clusterSwitched } from "../lib/cluster";
 import {
   closedTunnels,
@@ -66,6 +67,7 @@ export function KubeconfigFolder() {
           <FolderForm st={st} onSaved={setSaved} />
           {st.folder && <FolderFiles st={st} onChanged={reload} />}
           {st.folder && hasLocalClusters(st) && <WayfinderCard />}
+          <AzureSignIn />
           <div className="card step">
             <h2>AWS sign-in and EKS discovery</h2>
             <p className="muted small">

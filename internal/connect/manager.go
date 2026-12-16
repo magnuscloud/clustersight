@@ -73,6 +73,10 @@ type Manager struct {
 
 	live *live.Hub // optional; fed from the active cluster
 
+	// az is K-Vista's own Azure sign-in (in memory) and the AKS clusters it
+	// found; see SetAzure.
+	azMu sync.RWMutex
+	az   *azState
 	// The multi-cluster view's last results, by context.
 	fleetMu       sync.Mutex
 	fleetCache    map[string]fleet.Cluster
@@ -248,6 +252,7 @@ func (m *Manager) Contexts() ([]ContextInfo, error) {
 		}
 		out = append(out, ci)
 	}
+	out = append(out, m.azureContexts()...)
 	return out, nil
 }
 
@@ -313,7 +318,13 @@ func (m *Manager) Use(ctx context.Context, name string) error {
 		}
 	}
 
-	c, err := kube.New(opts)
+	var c *kube.Client
+	var err error
+	if az, ok := m.azureFor(name); ok {
+		c, err = az.client(name)
+	} else {
+		c, err = kube.New(opts)
+	}
 	if err == nil {
 		err = probe(ctx, c)
 	}

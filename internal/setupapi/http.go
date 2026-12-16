@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/magnuscloud/k-vista/internal/azsignin"
 	"github.com/magnuscloud/k-vista/internal/metrics"
 	"github.com/magnuscloud/k-vista/internal/onboard"
 )
@@ -249,6 +250,31 @@ func (s *Service) Handler() http.Handler {
 		}
 		reply(w, j, nil)
 	})
+	// Azure: K-Vista's own device code sign-in. The token stays in memory;
+	// a status reports the subscriptions and AKS clusters found, never a token.
+	mux.HandleFunc("GET "+Prefix+"azure/status", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.AzureStatus(), nil)
+	})
+	mux.HandleFunc("POST "+Prefix+"azure/login", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Tenant string `json:"tenant"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		st, err := s.StartAzureLogin(in.Tenant)
+		reply(w, st, err)
+	})
+	mux.HandleFunc("POST "+Prefix+"azure/login/cancel", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.CancelAzureLogin(), nil)
+	})
+	mux.HandleFunc("POST "+Prefix+"azure/refresh", func(w http.ResponseWriter, _ *http.Request) {
+		st, err := s.RefreshAzure()
+		reply(w, st, err)
+	})
+	mux.HandleFunc("POST "+Prefix+"azure/logout", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.SignOutAzure(), nil)
+	})
 	mux.HandleFunc("GET "+Prefix+"contexts", func(w http.ResponseWriter, _ *http.Request) {
 		list, err := s.Conn.Contexts()
 		if err != nil {
@@ -353,6 +379,10 @@ func reply(w http.ResponseWriter, v any, err error) {
 			status, code = http.StatusUnauthorized, "session_expired"
 		case errors.Is(err, onboard.ErrNotSignedIn):
 			status, code = http.StatusUnauthorized, "not_signed_in"
+		case errors.Is(err, azsignin.ErrSessionExpired):
+			status, code = http.StatusUnauthorized, "azure_session_expired"
+		case errors.Is(err, azsignin.ErrSignedOut):
+			status, code = http.StatusUnauthorized, "azure_not_signed_in"
 		}
 		writeJSON(w, status, map[string]string{"error": err.Error(), "code": code})
 		return

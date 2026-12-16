@@ -1,6 +1,7 @@
 // Thin read-only client for the K-Vista engine API.
 import type {
   Account,
+  AzureStatus,
   AssessArea,
   AssessReport,
   FinOpsReport,
@@ -471,6 +472,14 @@ export function findingTarget(f: {
 
 /** Local onboarding API: AWS SSO sign-in, EKS discovery, contexts. */
 export const setup = {
+  azure: {
+    status: (signal?: AbortSignal) =>
+      get<AzureStatus>("/setup/azure/status", {}, signal),
+    login: (tenant: string) => post<AzureStatus>("/setup/azure/login", { tenant }),
+    cancelLogin: () => post<AzureStatus>("/setup/azure/login/cancel"),
+    refresh: () => post<AzureStatus>("/setup/azure/refresh"),
+    logout: () => post<AzureStatus>("/setup/azure/logout"),
+  },
   status: (opts: { tools?: boolean } = {}, signal?: AbortSignal) =>
     get<SetupStatus>(
       "/setup/aws/status",

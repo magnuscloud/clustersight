@@ -1199,3 +1199,39 @@ export interface WayfinderStatus {
   /** The wayfinder.cjs path saved on the folder page. */
   saved?: string;
 }
+
+/** K-Vista's own Azure sign-in (device code; the token stays in memory). */
+export interface AzureDevice {
+  userCode: string;
+  verificationUri: string;
+  message?: string;
+  expiresAt: string;
+}
+
+export interface AzureSubscription {
+  id: string;
+  name: string;
+  state?: string;
+}
+
+export interface AzureCluster {
+  id: string;
+  name: string;
+  subscription: string;
+  resourceGroup: string;
+  location?: string;
+  version?: string;
+  server?: string;
+  private?: boolean;
+  running: boolean;
+  entraAuth: boolean;
+}
+
+export interface AzureStatus {
+  state: "signedOut" | "pending" | "signedIn" | "error";
+  device?: AzureDevice;
+  error?: string;
+  tenant?: string;
+  subscriptions: AzureSubscription[];
+  clusters: AzureCluster[];
+}
