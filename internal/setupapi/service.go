@@ -639,16 +639,24 @@ type ClusterList struct {
 	Saved     []SavedCluster `json:"saved"`
 	Available []SavedCluster `json:"available"`
 	SignedIn  bool           `json:"signedIn"`
+	// Folder is the kubeconfig folder while it is the only source of
+	// clusters. Saved and Available are empty then: AWS setup's clusters
+	// are not listed or connected to until the folder is cleared.
+	Folder string `json:"folder,omitempty"`
 }
 
 // Clusters lists the person's saved clusters with connection status.
 func (s *Service) Clusters() (*ClusterList, error) {
+	out := &ClusterList{Saved: []SavedCluster{}, Available: []SavedCluster{}}
+	if s.Conn.FolderOnly() {
+		out.Folder, _ = s.Conn.Folder()
+		return out, nil
+	}
 	st, err := onboard.LoadState(s.Paths)
 	if err != nil {
 		return nil, err
 	}
 	checks := s.Conn.Checks()
-	out := &ClusterList{Saved: []SavedCluster{}, Available: []SavedCluster{}}
 	for _, c := range st.Clusters {
 		sc := SavedCluster{ID: c.ID, Name: c.Name, AccountID: c.AccountID, AccountName: c.AccountName, Region: c.Region,
 			Context: c.Context, Access: c.Access, Bastion: c.Bastion, Version: c.Version, Bastions: c.Bastions, BastionPinned: c.BastionPinned, BastionName: c.BastionName}

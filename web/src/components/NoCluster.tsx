@@ -8,7 +8,8 @@ export function NoCluster({ reason, canSetup }: { reason?: string; canSetup?: bo
         <h1>No cluster connected</h1>
         <p>
           K-Vista is running, but it is not connected to a Kubernetes cluster yet. It reads clusters from your kubeconfig,
-          the same file <code>kubectl</code> uses, and from the contexts it sets up itself.
+          the same file <code>kubectl</code> uses, and from the contexts it sets up itself. When a kubeconfig folder is
+          set, it reads only the clusters in that folder.
         </p>
         {reason && <p className="muted small">Details: {reason}</p>}
 

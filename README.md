@@ -228,15 +228,16 @@ Price order: live price (cached 24 h), then the last live price K-Vista saved (s
 
 ## Use a folder of kubeconfig files
 
-Instead of signing in through Connect AWS, you can point K-Vista at a folder of kubeconfig files, for example the one Wayfinder writes (`~/.wayfinder/kubeconfigs`, one file per client and cluster). K-Vista merges every file in it with your own kubeconfig and lists each cluster. There is no sign-in button: each file brings its own sign-in.
+Instead of signing in through Connect AWS, you can point K-Vista at a folder of kubeconfig files, for example the one Wayfinder writes (`~/.wayfinder/kubeconfigs`, one file per client and cluster). While a folder is set, K-Vista lists and connects to **only the clusters in it**: the Clusters page, the cluster switcher and every CLI command. Your own kubeconfig (`~/.kube/config` or `KUBECONFIG`) and the clusters set up through Connect AWS (`~/.kvista/kubeconfig`) are left out until you stop using the folder; Connect AWS still saves them, and its page says they are hidden. There is no sign-in button: each file brings its own sign-in.
 
 - **In the UI:** Manage, then **Kubeconfig folder**. Type or paste the folder's full path (in Windows Explorer, Shift + right-click the folder and choose "Copy as path"), or press **Use Wayfinder's folder** when K-Vista finds it. The choice is kept in `$KVISTA_HOME/kubeconfig-folder.json` for the next start, and **Stop using it** forgets it.
-- **From the command line:** `node kvista.cjs ui --kubeconfig-dir <folder>`, `kvista <command> --kubeconfig-dir <folder>`, or set `KVISTA_KUBECONFIG_DIR`. A flag or variable wins over the saved choice for that run.
+- **From the command line:** `node kvista.cjs ui --kubeconfig-dir <folder>`, `kvista <command> --kubeconfig-dir <folder>`, or set `KVISTA_KUBECONFIG_DIR`. A flag or variable wins over the saved choice for that run. `--kubeconfig <file>` uses that one file instead of the folder for that run (it can't be given together with `--kubeconfig-dir`).
 
 How the files are read:
 
+- A folder with no usable kubeconfig in it gives no clusters (K-Vista does not fall back to your own kubeconfig), and the Kubeconfig folder page and the "No cluster connected" page say why.
 - Every file directly in the folder is read; subfolders, hidden, temporary (`.tmp`, `.bak`, `~`) and non-kubeconfig files are skipped, and the page says why.
-- Each cluster is named after its file: `acme--prod-eks.yaml` gives `acme--prod-eks`, and a file with several contexts gives `file/context`. Two files that both call their cluster `default` stay apart, and a name already in your own kubeconfig gets `-2`.
+- Each cluster is named after its file: `acme--prod-eks.yaml` gives `acme--prod-eks`, and a file with several contexts gives `file/context`. Two files that both call their cluster `default` stay apart.
 - Relative certificate and command paths are relative to the file. The files are only read, never changed.
 - Clusters that sign in by running `aws`, `az` or `gcloud` (as Wayfinder's do) still need that sign-in to be valid on this machine.
 - A private cluster that Wayfinder reaches through an SSM tunnel points at `https://localhost:<port>` and answers only while its tunnel is open (`node wayfinder.cjs kube <account> <cluster>`). When nothing answers there, K-Vista says so and tells you to open the tunnel in Wayfinder.

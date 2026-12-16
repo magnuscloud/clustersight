@@ -152,8 +152,9 @@ export function Clusters() {
         <div className="card">
           {data.clusters.length === 0 ? (
             <Empty>
-              No kubeconfig contexts found. Add a context to your kubeconfig, or
-              point K-Vista at a kubeconfig folder.
+              No clusters found. Add a context to your kubeconfig, or point
+              K-Vista at a kubeconfig folder. While a folder is set, only its
+              clusters are listed.
             </Empty>
           ) : (
             <table>

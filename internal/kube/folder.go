@@ -19,8 +19,9 @@ import (
 
 // A kubeconfig folder is a folder of kubeconfig files, one or more clusters
 // per file, such as the one Wayfinder writes (~/.wayfinder/kubeconfigs).
-// K-Vista merges every file in it, in memory, with the person's own
-// kubeconfig. The files are only ever read.
+// While one is set, K-Vista uses only the clusters in it: every file is
+// merged in memory, and the person's own kubeconfig is left out. The files
+// are only ever read.
 
 // FolderEnv names a kubeconfig folder, like the --kubeconfig-dir flag.
 const FolderEnv = "KVISTA_KUBECONFIG_DIR"
@@ -57,8 +58,7 @@ type Folder struct {
 // subfolders). Context, cluster and user names are made unique: a file with
 // one context gives it the file's name (acme--prod-eks.yaml gives
 // "acme--prod-eks"), a file with several gives "file/context". taken holds
-// names already in use (the person's own kubeconfig), which are never
-// reused. Files that are not kubeconfigs are skipped with a reason.
+// names already in use, which are never reused (nil for none). Files that are not kubeconfigs are skipped with a reason.
 func LoadFolder(dir string, taken map[string]bool) (*Folder, error) {
 	dir = ExpandPath(dir)
 	fi, err := os.Stat(dir)
@@ -212,8 +212,9 @@ func unique(want string, used map[string]bool) string {
 	}
 }
 
-// mergeFolder adds the folder's contexts, clusters and users to base. When
-// base has no current context, the folder's first context becomes current,
+// mergeFolder adds the folder's contexts, clusters and users to base (an
+// empty config when the folder is used alone). When base has no current
+// context, the folder's first context becomes current,
 // so K-Vista connects to something on start.
 func mergeFolder(base *clientcmdapi.Config, f *Folder) *clientcmdapi.Config {
 	out := base.DeepCopy()

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { setup } from "../lib/api";
+import { folderInUse } from "../lib/kubeFolder";
 import {
   accessLabel,
   bastionLabel,
@@ -29,6 +30,8 @@ import { useApi } from "../lib/useApi";
  */
 export function Setup() {
   const status = useApi((s) => setup.status({}, s), [], 0);
+  const folderStatus = useApi((s) => setup.kubeconfigFolder(s), [], 60_000);
+  const folder = folderInUse(folderStatus.data);
   const st = status.data;
   // Poll quickly while something runs in the background.
   const busy =
@@ -70,10 +73,21 @@ export function Setup() {
           <strong>Could not load setup.</strong> {status.error}
         </div>
       )}
+      {folder && (
+        <div className="card step">
+          <p>
+            <strong>A kubeconfig folder is in use,</strong> so K-Vista lists only
+            the clusters in <code>{folder}</code>. Clusters you set up on this
+            page are saved, but they are not listed or connected to until you
+            choose Stop using it on the{" "}
+            <Link to="/kubeconfigs">Kubeconfig folder</Link> page.
+          </p>
+        </div>
+      )}
       {st && (
         <>
           <SignInStep st={st} onChange={status.reload} />
-          {st.configured > 0 && (
+          {st.configured > 0 && !folder && (
             <div className="card step">
               <p>
                 <strong>

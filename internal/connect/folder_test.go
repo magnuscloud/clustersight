@@ -113,3 +113,110 @@ func TestExplainFolder(t *testing.T) {
 		t.Errorf("exec: %s", signin)
 	}
 }
+
+func TestFolderHidesOtherKubeconfigs(t *testing.T) {
+	srv := fakeAPIServer(t)
+	dir := t.TempDir()
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
+	own := filepath.Join(dir, "config")
+	writeKubeconfig(t, own, map[string]string{"mine": srv.URL}, "mine")
+	t.Setenv("KUBECONFIG", own)
+	paths := onboard.PathsIn(filepath.Join(dir, "kvista"))
+	if err := os.MkdirAll(filepath.Dir(paths.Kubeconfig), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeKubeconfig(t, paths.Kubeconfig, map[string]string{"aws-prod": srv.URL}, "")
+	folder := filepath.Join(dir, "kubeconfigs")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeKubeconfig(t, filepath.Join(folder, "acme--prod-eks.yaml"), map[string]string{"prod-eks": srv.URL}, "prod-eks")
+
+	m := New(kube.Options{}, paths, nil)
+	defer m.Close()
+	names := func() []string {
+		list, err := m.Contexts()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, c := range list {
+			out = append(out, c.Name)
+		}
+		return out
+	}
+	if got := names(); len(got) != 2 {
+		t.Fatalf("without a folder: %v", got)
+	}
+	if err := m.Use(context.Background(), "mine"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Setting the folder leaves only its clusters and drops the connection
+	// to a cluster outside it.
+	m.SetFolder(folder, "saved")
+	if got := names(); len(got) != 1 || got[0] != "acme--prod-eks" {
+		t.Fatalf("with a folder: %v", got)
+	}
+	if m.ContextName() != "" {
+		t.Fatalf("still connected to %q", m.ContextName())
+	}
+	if err := m.Use(context.Background(), "mine"); err == nil {
+		t.Fatal("connected to a cluster outside the folder")
+	}
+	if err := m.Use(context.Background(), ""); err != nil || m.ContextName() != "acme--prod-eks" {
+		t.Fatalf("first folder cluster: %q %v", m.ContextName(), err)
+	}
+	// Checks asked for clusters outside the folder (AWS setup's) are skipped.
+	m.CheckClusters([]string{"aws-prod", "acme--prod-eks"})
+	if _, ok := m.Checks()["aws-prod"]; ok {
+		t.Fatal("checked a cluster outside the folder")
+	}
+	ov, err := m.Fleet(context.Background(), false)
+	if err != nil || len(ov.Clusters) != 1 {
+		t.Fatalf("fleet: %+v %v", ov, err)
+	}
+
+	// An empty folder gives no clusters and says why.
+	empty := filepath.Join(dir, "empty")
+	if err := os.Mkdir(empty, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	m.SetFolder(empty, "saved")
+	if got := names(); len(got) != 0 {
+		t.Fatalf("empty folder: %v", got)
+	}
+	err = m.Use(context.Background(), "")
+	if err == nil || !strings.Contains(err.Error(), "has no files") {
+		t.Fatalf("empty folder connect: %v", err)
+	}
+
+	// Clearing the folder brings the other kubeconfigs back.
+	m.SetFolder("", "saved")
+	if got := names(); len(got) != 2 {
+		t.Fatalf("cleared: %v", got)
+	}
+	if err := m.Use(context.Background(), ""); err != nil || m.ContextName() != "mine" {
+		t.Fatalf("cleared connect: %q %v", m.ContextName(), err)
+	}
+}
+
+func TestExplicitKubeconfigWinsOverFolder(t *testing.T) {
+	dir := t.TempDir()
+	own := filepath.Join(dir, "config")
+	writeKubeconfig(t, own, map[string]string{"mine": "https://127.0.0.1:1"}, "mine")
+	folder := filepath.Join(dir, "kubeconfigs")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeKubeconfig(t, filepath.Join(folder, "a.yaml"), map[string]string{"x": "https://127.0.0.1:2"}, "x")
+	m := New(kube.Options{Kubeconfig: own, Folder: folder}, onboard.PathsIn(filepath.Join(dir, "kvista")), nil)
+	defer m.Close()
+	if m.FolderOnly() {
+		t.Fatal("folder-only despite --kubeconfig")
+	}
+	list, err := m.Contexts()
+	if err != nil || len(list) != 1 || list[0].Name != "mine" {
+		t.Fatalf("%+v %v", list, err)
+	}
+}

@@ -591,6 +591,11 @@ export interface SavedCluster {
 export interface ClusterList {
   saved: SavedCluster[];
   available: SavedCluster[];
+  /**
+   * The kubeconfig folder while it is the only source of clusters; saved
+   * and available are empty then.
+   */
+  folder?: string;
 }
 
 // ---- Namespaces -------------------------------------------------------------
@@ -1053,4 +1058,6 @@ export interface KubeconfigFolderStatus {
   files: KubeconfigFolderFile[];
   /** Wayfinder's kubeconfig folder, when it is on this machine. */
   wayfinder?: string;
+  /** The --kubeconfig file used instead of the folder for this run. */
+  overridden?: string;
 }

@@ -73,6 +73,9 @@ func (m *Manager) Fleet(ctx context.Context, scan bool) (*fleet.Overview, error)
 func (m *Manager) store(c fleet.Cluster) {
 	c.Active = false
 	m.fleetMu.Lock()
+	if m.fleetCache == nil { // cleared when the kubeconfig folder changed
+		m.fleetCache = map[string]fleet.Cluster{}
+	}
 	m.fleetCache[c.Context] = c
 	m.fleetMu.Unlock()
 }
@@ -122,7 +125,7 @@ func (m *Manager) openForScan(ctx context.Context, name string) (*inspect.Inspec
 	opts := m.KubeOptions()
 	opts.Context = name
 	var tunnel *onboard.Tunnel
-	if st, err := onboard.LoadState(m.paths); err == nil {
+	if st, err := m.awsState(); err == nil {
 		if c := st.ClusterByContext(name); c != nil && c.Access == onboard.AccessSSM {
 			t, err := onboard.StartTunnelAuto(ctx, m.paths, *c)
 			if err != nil {

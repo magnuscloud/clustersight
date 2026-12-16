@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -41,11 +42,17 @@ engineers find the root cause of operational problems.
 Phase 1 is strictly read-only: K-Vista never modifies your cluster.`,
 		SilenceUsage: true,
 		Version:      version.Build(),
+		PersistentPreRunE: func(*cobra.Command, []string) error {
+			if g.kubeconfig != "" && g.kubeDir != "" {
+				return errors.New("use either --kubeconfig (one file) or --kubeconfig-dir (a folder), not both")
+			}
+			return nil
+		},
 	}
 	root.SetVersionTemplate("kvista {{.Version}}\n")
 	pf := root.PersistentFlags()
-	pf.StringVar(&g.kubeconfig, "kubeconfig", "", "path to kubeconfig (defaults to $KUBECONFIG or ~/.kube/config, plus ~/.kvista/kubeconfig)")
-	pf.StringVar(&g.kubeDir, "kubeconfig-dir", "", "folder of kubeconfig files to merge in, one cluster per file (or $"+kube.FolderEnv+"; set in the UI under Kubeconfig folder)")
+	pf.StringVar(&g.kubeconfig, "kubeconfig", "", "path to one kubeconfig file, used instead of the kubeconfig folder for this run (defaults to $KUBECONFIG or ~/.kube/config, plus ~/.kvista/kubeconfig, when no folder is set)")
+	pf.StringVar(&g.kubeDir, "kubeconfig-dir", "", "folder of kubeconfig files, one cluster per file; while set, only its clusters are used (or $"+kube.FolderEnv+"; set in the UI under Kubeconfig folder)")
 	pf.StringVar(&g.context, "context", "", "kubeconfig context to use")
 	pf.StringVarP(&g.output, "output", "o", "table", "output format: table or json")
 	pf.DurationVar(&g.timeout, "timeout", 30*time.Second, "timeout for cluster requests")
@@ -76,7 +83,8 @@ func (g *globalOptions) kubeOptions() kube.Options {
 	return kube.Options{Kubeconfig: g.kubeconfig, Context: g.context, Folder: dir}
 }
 
-// kubeFolder is the kubeconfig folder to merge in and where it was set:
+// kubeFolder is the kubeconfig folder, the only source of clusters while
+// it is set, and where it was set:
 // --kubeconfig-dir, $KVISTA_KUBECONFIG_DIR or the one saved in the UI.
 func (g *globalOptions) kubeFolder() (dir, source string) {
 	home, _ := apphome.Dir()

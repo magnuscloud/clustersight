@@ -79,6 +79,13 @@ func TestKubeconfigFolderEndpoints(t *testing.T) {
 		t.Fatalf("contexts: %s", rec.Body)
 	}
 
+	// Only the folder's clusters: AWS setup's saved list is left out.
+	rec = request(h, http.MethodGet, Prefix+"aws/clusters", "", nil)
+	var cl ClusterList
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &cl) != nil || cl.Folder != folder || len(cl.Saved) != 0 {
+		t.Fatalf("aws clusters with a folder: %d %s", rec.Code, rec.Body)
+	}
+
 	// Clearing forgets it.
 	rec = request(h, http.MethodPost, Prefix+"kubeconfig-folder", `{"folder":""}`, jsonHdr)
 	if rec.Code != http.StatusOK || kube.LoadFolderSetting(s.Paths.Home) != "" {

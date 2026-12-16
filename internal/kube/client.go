@@ -15,6 +15,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
+	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
 	"github.com/magnuscloud/k-vista/internal/explore"
 	"github.com/magnuscloud/k-vista/internal/inspect"
@@ -30,12 +31,45 @@ type Options struct {
 	Context string
 	// Extra kubeconfig files merged after the default ones (K-Vista's own
 	// ~/.kvista/kubeconfig, written by `kvista aws configure`). Ignored when
-	// Kubeconfig is set.
+	// Kubeconfig or Folder is set.
 	Extra []string
-	// Folder is a folder of kubeconfig files merged on top of the above,
-	// each context named after its file (see LoadFolder). Never written to.
+	// Folder is a folder of kubeconfig files, each context named after its
+	// file (see LoadFolder). When it is set, its clusters are the only ones
+	// K-Vista uses: the person's own kubeconfig and Extra are left out.
+	// An explicit Kubeconfig file wins over it. Never written to.
 	Folder string
 }
+
+// FolderOnly reports whether the kubeconfig folder is the only source of
+// clusters: a folder is set and no explicit kubeconfig file overrides it.
+func (o Options) FolderOnly() bool { return o.Folder != "" && o.Kubeconfig == "" }
+
+// FolderError says why a kubeconfig folder gives no cluster to connect to:
+// it cannot be read, or no file in it is a kubeconfig with a context.
+type FolderError struct {
+	Dir     string
+	Err     error // reading the folder failed; nil when it was read
+	Skipped int   // files that are not usable kubeconfigs
+}
+
+func (e *FolderError) Error() string {
+	const tail = " K-Vista lists only the clusters in your kubeconfig folder while one is set. " +
+		"Choose another folder or stop using it under Manage, Kubeconfig folder."
+	if e.Err != nil {
+		return e.Err.Error() + "." + tail
+	}
+	what := "no files"
+	if e.Skipped > 0 {
+		what = fmt.Sprintf("no kubeconfig files with a cluster (%d other file", e.Skipped)
+		if e.Skipped > 1 {
+			what += "s"
+		}
+		what += " skipped)"
+	}
+	return fmt.Sprintf("the kubeconfig folder %s has %s.", e.Dir, what) + tail
+}
+
+func (e *FolderError) Unwrap() error { return e.Err }
 
 // Client bundles the typed clientset with metadata about the connection.
 type Client struct {
@@ -80,39 +114,40 @@ func New(opts Options) (*Client, error) {
 	return &Client{Clientset: cs, ContextName: ctxName, Host: cfg.Host, Config: cfg}, nil
 }
 
-func loader(opts Options) clientcmd.ClientConfig {
-	cc, _ := load(opts)
-	return cc
-}
-
-// load builds the client config and, when a kubeconfig folder is set, the
-// file each folder context came from.
-func load(opts Options) (clientcmd.ClientConfig, *Folder) {
+// load builds the client config and, when the kubeconfig folder is the
+// source, the file each context came from and why the folder gives no
+// cluster (nil when it gives some).
+func load(opts Options) (clientcmd.ClientConfig, *Folder, error) {
+	overrides := &clientcmd.ConfigOverrides{CurrentContext: opts.Context}
+	if opts.FolderOnly() {
+		// The folder alone: no ~/.kube/config, $KUBECONFIG or K-Vista's own
+		// kubeconfig, so names never need to step around theirs.
+		cfg := clientcmdapi.NewConfig()
+		f, err := LoadFolder(opts.Folder, nil)
+		var ferr error
+		switch {
+		case err != nil:
+			ferr = &FolderError{Dir: ExpandPath(opts.Folder), Err: err}
+		case len(f.Config.Contexts) == 0:
+			fe := &FolderError{Dir: f.Dir}
+			for _, ff := range f.Files {
+				if ff.Skipped != "" {
+					fe.Skipped++
+				}
+			}
+			ferr = fe
+		default:
+			cfg = mergeFolder(cfg, f)
+		}
+		return clientcmd.NewNonInteractiveClientConfig(*cfg, "", overrides, nil), f, ferr
+	}
 	rules := clientcmd.NewDefaultClientConfigLoadingRules()
 	if opts.Kubeconfig != "" {
 		rules.ExplicitPath = opts.Kubeconfig
 	} else {
 		rules.Precedence = append(rules.Precedence, opts.Extra...)
 	}
-	overrides := &clientcmd.ConfigOverrides{CurrentContext: opts.Context}
-	deferred := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides)
-	if opts.Folder == "" {
-		return deferred, nil
-	}
-	base, err := rules.Load()
-	if err != nil {
-		return deferred, nil // reports the same error
-	}
-	taken := map[string]bool{}
-	for n := range base.Contexts {
-		taken[n] = true
-	}
-	f, err := LoadFolder(opts.Folder, taken)
-	if err != nil || len(f.Config.Contexts) == 0 {
-		return deferred, f
-	}
-	merged := mergeFolder(base, f)
-	return clientcmd.NewNonInteractiveClientConfig(*merged, "", overrides, nil), f
+	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, overrides), nil, nil
 }
 
 // Context is a kubeconfig context K-Vista can switch to.
@@ -128,10 +163,12 @@ type Context struct {
 	Original string `json:"original,omitempty"`
 }
 
-// Contexts lists the contexts in the merged kubeconfig, sorted by name,
-// and the name of the current one.
+// Contexts lists the contexts K-Vista can use, sorted by name, and the name
+// of the current one: the kubeconfig folder's alone when one is set,
+// otherwise the merged kubeconfig. A folder with nothing usable in it gives
+// an empty list (FolderStatus on the folder page says why).
 func Contexts(opts Options) ([]Context, string, error) {
-	cc, folder := load(opts)
+	cc, folder, _ := load(opts)
 	raw, err := cc.RawConfig()
 	if err != nil {
 		return nil, "", fmt.Errorf("loading kubeconfig: %w", err)
@@ -156,7 +193,12 @@ func Contexts(opts Options) ([]Context, string, error) {
 }
 
 func restConfig(opts Options) (*rest.Config, string, error) {
-	loader := loader(opts)
+	loader, _, ferr := load(opts)
+	if ferr != nil {
+		// Only the folder's clusters count, so there is no falling back to
+		// another kubeconfig or the in-cluster account.
+		return nil, "", ferr
+	}
 
 	cfg, err := loader.ClientConfig()
 	if err == nil {
@@ -169,7 +211,7 @@ func restConfig(opts Options) (*rest.Config, string, error) {
 	}
 
 	// Fall back to in-cluster config only when no kubeconfig was requested.
-	if opts.Kubeconfig == "" && os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+	if opts.Kubeconfig == "" && opts.Folder == "" && os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
 		inCluster, icErr := rest.InClusterConfig()
 		if icErr == nil {
 			return inCluster, "in-cluster", nil
@@ -220,18 +262,10 @@ func (c *Client) Inspector() *inspect.Inspector {
 func IsLoopback(host string) bool { return isLoopback(host) }
 
 // ReadFolder loads opts.Folder the way the connection does, with the names
-// its contexts get beside the person's own kubeconfig.
+// its contexts get.
 func ReadFolder(opts Options) (*Folder, error) {
 	if opts.Folder == "" {
 		return nil, errors.New("no kubeconfig folder set")
 	}
-	f2 := opts.Folder
-	opts.Folder = ""
-	taken := map[string]bool{}
-	if raw, err := loader(opts).RawConfig(); err == nil {
-		for n := range raw.Contexts {
-			taken[n] = true
-		}
-	}
-	return LoadFolder(f2, taken)
+	return LoadFolder(opts.Folder, nil)
 }

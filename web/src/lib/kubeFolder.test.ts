@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderCounts, lockedReason, originLabel } from "./kubeFolder";
+import { folderCounts, folderInUse, lockedReason, originLabel } from "./kubeFolder";
 import type { KubeconfigFolderStatus } from "./types";
 
 const st = (over: Partial<KubeconfigFolderStatus> = {}): KubeconfigFolderStatus => ({
@@ -29,6 +29,13 @@ describe("kubeconfig folder helpers", () => {
     expect(lockedReason(st())).toBe("");
     expect(lockedReason(st({ source: "flag", editable: false }))).toMatch(/--kubeconfig-dir/);
     expect(lockedReason(st({ source: "env", editable: false }))).toMatch(/KVISTA_KUBECONFIG_DIR/);
+  });
+
+  it("knows when the folder is the only source of clusters", () => {
+    expect(folderInUse(st())).toBe("/home/me/.wayfinder/kubeconfigs");
+    expect(folderInUse(st({ folder: "", source: "" }))).toBe("");
+    expect(folderInUse(st({ overridden: "/home/me/other-config" }))).toBe("");
+    expect(folderInUse(undefined)).toBe("");
   });
 
   it("names where a cluster came from", () => {

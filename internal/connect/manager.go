@@ -49,7 +49,10 @@ type Manager struct {
 	// folder is the kubeconfig folder in use (it can change from the UI);
 	// it replaces opts.Folder.
 	folder atomic.Pointer[folderChoice]
-	log    *slog.Logger
+	// folderGen counts folder changes, so a connection opened for the old
+	// folder while it changed is not kept.
+	folderGen atomic.Uint64
+	log       *slog.Logger
 
 	// KeepWarm is how many clusters stay connected (default 3).
 	KeepWarm int
@@ -128,14 +131,54 @@ func New(opts kube.Options, paths onboard.Paths, log *slog.Logger) *Manager {
 
 type folderChoice struct{ dir, source string }
 
-// SetFolder changes the kubeconfig folder whose files are merged in (""
-// for none). source says where it came from: flag, env or saved.
+// SetFolder changes the kubeconfig folder ("" for none). While one is set,
+// its clusters are the only ones K-Vista lists and connects to. source
+// says where it came from: flag, env or saved. When the folder changes,
+// every open connection, check and scan result is dropped, since the same
+// name may now mean another cluster; call Use to connect again. An explicit
+// --kubeconfig file wins over the folder, so then nothing is dropped.
 func (m *Manager) SetFolder(dir, source string) {
 	if dir == "" {
 		source = ""
 	}
+	old, _ := m.Folder()
 	m.folder.Store(&folderChoice{dir: dir, source: source})
+	if old == dir || m.opts.Kubeconfig != "" {
+		return // nothing changes, or an explicit --kubeconfig file wins
+	}
+	m.folderGen.Add(1)
+	m.Close()
+	m.mu.Lock()
+	m.err = errors.New("not connected yet")
+	m.mu.Unlock()
+	m.checkMu.Lock()
+	m.checkMap = nil
+	m.checkMu.Unlock()
+	m.fleetMu.Lock()
+	m.fleetCache = nil
+	m.fleetMu.Unlock()
+	if m.live != nil {
+		m.live.Notify(live.AllKinds...)
+	}
 }
+
+// FolderOnly reports whether the kubeconfig folder is the only source of
+// clusters now.
+func (m *Manager) FolderOnly() bool { return m.KubeOptions().FolderOnly() }
+
+// awsState is K-Vista's AWS setup (saved clusters, bastions), or an error
+// while the kubeconfig folder is the only source: then no context is one
+// K-Vista set up, even if a folder file happens to share its name.
+func (m *Manager) awsState() (*onboard.State, error) {
+	if m.FolderOnly() {
+		return nil, errFolderOnly
+	}
+	return onboard.LoadState(m.paths)
+}
+
+var errFolderChanged = errors.New("the kubeconfig folder changed while connecting; pick the cluster again")
+
+var errFolderOnly = errors.New("the kubeconfig folder is the only source of clusters")
 
 // Folder is the kubeconfig folder in use and where it was set ("" when none).
 func (m *Manager) Folder() (dir, source string) {
@@ -175,7 +218,7 @@ func (m *Manager) Contexts() ([]ContextInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	st, _ := onboard.LoadState(m.paths)
+	st, _ := m.awsState()
 	m.mu.RLock()
 	active := ""
 	if m.active != nil {
@@ -212,6 +255,9 @@ func (m *Manager) Contexts() ([]ContextInfo, error) {
 // opening its SSM tunnel first if it has one. A cluster that is still warm
 // is switched to at once. On failure the previous connection is kept.
 func (m *Manager) Use(ctx context.Context, name string) error {
+	m.switching.Lock()
+	defer m.switching.Unlock()
+	gen := m.folderGen.Load()
 	opts := m.KubeOptions()
 	opts.Context = name
 	if name == "" {
@@ -220,9 +266,6 @@ func (m *Manager) Use(ctx context.Context, name string) error {
 			opts.Context = current
 		}
 	}
-
-	m.switching.Lock()
-	defer m.switching.Unlock()
 	m.mu.Lock()
 	m.connecting = name
 	m.mu.Unlock()
@@ -246,7 +289,7 @@ func (m *Manager) Use(ctx context.Context, name string) error {
 
 	var cluster *onboard.Cluster
 	if name != "" {
-		if st, err := onboard.LoadState(m.paths); err == nil {
+		if st, err := m.awsState(); err == nil {
 			if c := st.ClusterByContext(name); c != nil {
 				cc := *c
 				cluster = &cc
@@ -273,6 +316,9 @@ func (m *Manager) Use(ctx context.Context, name string) error {
 	c, err := kube.New(opts)
 	if err == nil {
 		err = probe(ctx, c)
+	}
+	if err == nil && m.folderGen.Load() != gen {
+		err = errFolderChanged
 	}
 	if err != nil {
 		tunnel.Stop()

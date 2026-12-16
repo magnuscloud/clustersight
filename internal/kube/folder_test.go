@@ -1,6 +1,7 @@
 package kube
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,31 +145,34 @@ func TestLoadFolderErrors(t *testing.T) {
 	}
 }
 
-func TestContextsMergeFolderWithOwnKubeconfig(t *testing.T) {
+func TestFolderReplacesOwnKubeconfig(t *testing.T) {
 	home := t.TempDir()
 	own := filepath.Join(home, "config")
 	write(t, home, "config", strings.ReplaceAll(single, "default", "mine")+"current-context: mine\n")
 	t.Setenv("KUBECONFIG", own)
+	extra := filepath.Join(home, "kvista-kubeconfig")
+	write(t, home, "kvista-kubeconfig", strings.ReplaceAll(single, "default", "aws-saved"))
 	dir := t.TempDir()
 	write(t, dir, "acme--prod-eks.yaml", wayfinderFile("prod-eks", "6443"))
-	write(t, dir, "mine.yaml", single) // its name clashes with the own context
+	write(t, dir, "mine.yaml", single) // the same name as the own context
 
-	list, current, err := Contexts(Options{Folder: dir})
+	list, current, err := Contexts(Options{Folder: dir, Extra: []string{extra}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current != "mine" {
-		t.Errorf("current = %s, want the own kubeconfig's", current)
+	if current != "acme--prod-eks" {
+		t.Errorf("current = %s, want the folder's first", current)
 	}
 	byName := map[string]Context{}
 	for _, c := range list {
 		byName[c.Name] = c
 	}
-	if c := byName["mine"]; c.File != "" || c.Server != "https://10.9.9.9:6443" {
-		t.Errorf("own context changed: %+v", c)
+	if len(list) != 2 {
+		t.Fatalf("want only the folder's 2 clusters, got %+v", list)
 	}
-	if c := byName["mine-2"]; c.File != "mine.yaml" {
-		t.Errorf("folder copy of mine: %+v", c)
+	// The folder's file keeps its plain name: the own kubeconfig is not loaded.
+	if c := byName["mine"]; c.File != "mine.yaml" || c.Server != "https://10.9.9.9:6443" {
+		t.Errorf("folder's mine: %+v", c)
 	}
 	if c := byName["acme--prod-eks"]; c.File != "acme--prod-eks.yaml" || c.Original != "prod-eks" || c.Server != "https://localhost:6443" {
 		t.Errorf("wayfinder context: %+v", c)
@@ -182,6 +186,22 @@ func TestContextsMergeFolderWithOwnKubeconfig(t *testing.T) {
 	if name != "acme--prod-eks" || cfg.Host != "https://localhost:6443" || cfg.ExecProvider == nil || cfg.TLSClientConfig.ServerName != "abc.gr7.eu-west-1.eks.amazonaws.com" {
 		t.Errorf("rest config: %s %s %+v", name, cfg.Host, cfg.TLSClientConfig)
 	}
+	// A context from the own kubeconfig cannot be picked while the folder is set.
+	if _, _, err := restConfig(Options{Folder: dir, Context: "aws-saved"}); err == nil {
+		t.Error("connected to a context outside the folder")
+	}
+
+	// Without a folder, the own kubeconfig and Extra are back.
+	list, current, err = Contexts(Options{Extra: []string{extra}})
+	if err != nil || current != "mine" || len(list) != 2 {
+		t.Fatalf("no folder: %q %+v %v", current, list, err)
+	}
+
+	// An explicit kubeconfig file wins over the folder for that run.
+	list, current, err = Contexts(Options{Folder: dir, Kubeconfig: own})
+	if err != nil || current != "mine" || len(list) != 1 || list[0].File != "" {
+		t.Fatalf("explicit kubeconfig: %q %+v %v", current, list, err)
+	}
 }
 
 func TestFolderOnlyPicksFirstContext(t *testing.T) {
@@ -194,10 +214,23 @@ func TestFolderOnlyPicksFirstContext(t *testing.T) {
 	if err != nil || current != "a" {
 		t.Fatalf("current = %q, %v", current, err)
 	}
-	// An empty folder is the same as no kubeconfig at all.
-	_, _, err = restConfig(Options{Folder: t.TempDir()})
-	if err != ErrNoKubeconfig {
+	// An empty folder gives no cluster, and says why, without falling back
+	// to another kubeconfig or the in-cluster account.
+	t.Setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+	empty := t.TempDir()
+	write(t, empty, "notes.txt", "hello: [\n")
+	list, _, err := Contexts(Options{Folder: empty})
+	if err != nil || len(list) != 0 {
+		t.Fatalf("empty folder contexts: %+v %v", list, err)
+	}
+	_, _, err = restConfig(Options{Folder: empty})
+	var fe *FolderError
+	if !errors.As(err, &fe) || fe.Skipped != 1 || !strings.Contains(err.Error(), "1 other file skipped") {
 		t.Fatalf("empty folder: %v", err)
+	}
+	_, _, err = restConfig(Options{Folder: filepath.Join(empty, "gone")})
+	if !errors.As(err, &fe) || !strings.Contains(err.Error(), "does not exist") {
+		t.Fatalf("missing folder: %v", err)
 	}
 }
 

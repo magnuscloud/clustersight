@@ -21,6 +21,9 @@ type FolderStatus struct {
 	Files    []kube.FolderFile `json:"files"`
 	// Wayfinder is Wayfinder's kubeconfig folder, when it is on this machine.
 	Wayfinder string `json:"wayfinder,omitempty"`
+	// Overridden is the kubeconfig file given with --kubeconfig for this
+	// run, which K-Vista uses instead of the folder; "" otherwise.
+	Overridden string `json:"overridden,omitempty"`
 }
 
 // KubeconfigFolder reports the folder in use and the files in it.
@@ -31,7 +34,11 @@ func (s *Service) KubeconfigFolder() *FolderStatus {
 	if dir == "" {
 		return out
 	}
-	f, err := kube.ReadFolder(s.Conn.KubeOptions())
+	opts := s.Conn.KubeOptions()
+	if !opts.FolderOnly() {
+		out.Overridden = opts.Kubeconfig
+	}
+	f, err := kube.ReadFolder(opts)
 	if err != nil {
 		out.Error = err.Error()
 		return out
@@ -43,9 +50,11 @@ func (s *Service) KubeconfigFolder() *FolderStatus {
 	return out
 }
 
-// SetKubeconfigFolder saves the folder ("" forgets it) and starts using it.
-// Only K-Vista's own setting file is written; the kubeconfig files are only
-// read.
+// SetKubeconfigFolder saves the folder ("" forgets it) and starts using it:
+// while one is set, its clusters are the only ones K-Vista lists. The
+// connection is reopened on the folder's first cluster (or, when the folder
+// is forgotten, the kubeconfig's current context). Only K-Vista's own
+// setting file is written; the kubeconfig files are only read.
 func (s *Service) SetKubeconfigFolder(dir string) (*FolderStatus, error) {
 	if _, source := s.Conn.Folder(); source == "flag" || source == "env" {
 		what := "--kubeconfig-dir"
@@ -74,12 +83,15 @@ func (s *Service) SetKubeconfigFolder(dir string) (*FolderStatus, error) {
 		return nil, fmt.Errorf("saving the setting: %w", err)
 	}
 	source := "saved"
+	before, _ := s.Conn.Folder()
 	s.Conn.SetFolder(dir, source)
-	if dir != "" && s.Conn.ContextName() == "" && s.Conn.Connecting() == "" {
-		// Nothing connected yet: connect to the first cluster found.
+	changed := before != dir && s.Conn.KubeOptions().Kubeconfig == ""
+	if changed || (dir != "" && s.Conn.ContextName() == "" && s.Conn.Connecting() == "") {
+		// The cluster list changed (or nothing is connected yet): connect to
+		// the first cluster there is.
 		go func() {
 			if err := s.Conn.Use(s.BaseCtx, ""); err != nil {
-				s.Log.Info("could not connect after choosing a kubeconfig folder", "err", err)
+				s.Log.Info("could not connect after changing the kubeconfig folder", "err", err)
 			}
 		}()
 	}

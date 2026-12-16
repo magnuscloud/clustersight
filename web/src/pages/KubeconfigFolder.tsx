@@ -2,14 +2,14 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
-import { folderCounts, lockedReason } from "../lib/kubeFolder";
+import { folderCounts, folderInUse, lockedReason } from "../lib/kubeFolder";
 import type { KubeconfigFolderStatus } from "../lib/types";
 import { useApi } from "../lib/useApi";
 
 /**
- * A folder of kubeconfig files, such as the one Wayfinder writes, merged in
- * with the person's own kubeconfig. No sign-in here: each file brings its
- * own. K-Vista only reads the files.
+ * A folder of kubeconfig files, such as the one Wayfinder writes. While one
+ * is set, its clusters are the only ones K-Vista lists. No sign-in here:
+ * each file brings its own. K-Vista only reads the files.
  */
 export function KubeconfigFolder() {
   const status = useApi((s) => setup.kubeconfigFolder(s), [], 15_000);
@@ -26,9 +26,11 @@ export function KubeconfigFolder() {
           <h1>Kubeconfig folder</h1>
           <p className="muted">
             Point K-Vista at a folder of kubeconfig files, such as the one
-            Wayfinder writes, and every cluster in it appears in the cluster
-            list. There is nothing to sign in to here: each file brings its own
-            sign-in. K-Vista only reads the files and never changes them.
+            Wayfinder writes, and K-Vista lists only the clusters in it. Your
+            own kubeconfig and the clusters set up through AWS sign-in are left
+            out until you stop using the folder. There is nothing to sign in to
+            here: each file brings its own sign-in. K-Vista only reads the
+            files and never changes them.
           </p>
         </div>
       </header>
@@ -48,6 +50,12 @@ export function KubeconfigFolder() {
               tunnel for a private cluster, use the AWS setup page. A bastion is optional and set per cluster: clusters
               with a public endpoint need none.
             </p>
+            {folderInUse(st) && (
+              <p className="muted small">
+                While this folder is in use, the clusters you set up there are kept but not listed. Choose Stop using
+                it above to see them again.
+              </p>
+            )}
             <p>
               <Link to="/setup" className="btn">
                 Open AWS setup
@@ -78,8 +86,16 @@ export function KubeconfigFolder() {
                 ).
               </li>
               <li>
+                While a folder is set, only its clusters are listed and
+                connected to. Your own kubeconfig (<code>~/.kube/config</code>{" "}
+                or <code>KUBECONFIG</code>) and the clusters set up through AWS
+                sign-in come back when you choose Stop using it.
+              </li>
+              <li>
                 Without the UI: <code>node kvista.cjs ui --kubeconfig-dir &lt;folder&gt;</code>{" "}
-                or the <code>KVISTA_KUBECONFIG_DIR</code> variable.
+                or the <code>KVISTA_KUBECONFIG_DIR</code> variable. Starting
+                with <code>--kubeconfig &lt;file&gt;</code> uses that one file
+                instead of the folder for that run.
               </li>
             </ul>
           </div>
@@ -178,6 +194,12 @@ function FolderForm({
         folder. The setting is kept for the next start.
       </p>
       {locked && <p className="muted small">{locked}</p>}
+      {st.overridden && (
+        <p className="muted small">
+          K-Vista was started with <code>--kubeconfig {st.overridden}</code>, so
+          it uses that file instead of this folder for this run.
+        </p>
+      )}
       {error && (
         <div className="alert" role="alert">
           {error}
@@ -218,7 +240,9 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
           {n.clusters} cluster{n.clusters === 1 ? "" : "s"} from {n.files} file
           {n.files === 1 ? "" : "s"}
           {n.skipped ? `, ${n.skipped} other file${n.skipped === 1 ? "" : "s"} skipped` : ""}
-          . They are also on the Clusters page and in the cluster switcher.
+          . {st.overridden
+            ? "Not used this run, because a kubeconfig file was given with --kubeconfig."
+            : "These are the only clusters on the Clusters page and in the cluster switcher."}
         </p>
       )}
       {st.files.length > 0 && (

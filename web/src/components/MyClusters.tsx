@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { age } from "../lib/format";
 import { clearShared, setup } from "../lib/api";
 import { originLabel } from "../lib/kubeFolder";
@@ -44,6 +45,8 @@ export function MyClusters({
   const others = (fleet ?? []).filter((f) => !savedContexts.has(f.context));
   const cols = fleet ? 8 : 4;
   const checking = saved.some((c) => c.check?.state === "checking");
+  // While a kubeconfig folder is set, its clusters are the only ones.
+  const folder = list.data?.folder;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
 
@@ -84,24 +87,37 @@ export function MyClusters({
     <div className="card step my-clusters">
       <div className="step-head">
         <h2>Your clusters</h2>
-        <button
-          type="button"
-          className="btn"
-          disabled={!signedIn || checking || saved.length === 0}
-          onClick={() => run("check", () => setup.checkClusters())}
-        >
-          {checking ? "Connecting…" : "Reconnect all"}
-        </button>
+        {!folder && (
+          <button
+            type="button"
+            className="btn"
+            disabled={!signedIn || checking || saved.length === 0}
+            onClick={() => run("check", () => setup.checkClusters())}
+          >
+            {checking ? "Connecting…" : "Reconnect all"}
+          </button>
+        )}
       </div>
-      <p className="muted small">
-        The clusters K-Vista keeps for you. They stay here between sign-ins, and
-        K-Vista opens a connection to every one of them after you sign in, in
-        parallel, and keeps it open, so picking a cluster is instant. Private
-        clusters connect through an SSM tunnel on their bastion host.
-      </p>
+      {folder ? (
+        <p className="muted small">
+          The clusters in your kubeconfig folder <code>{folder}</code>, one per
+          file. While the folder is set, these are the only clusters K-Vista
+          lists. To change it, open{" "}
+          <Link to="/kubeconfigs">Kubeconfig folder</Link>.
+        </p>
+      ) : (
+        <p className="muted small">
+          The clusters K-Vista keeps for you. They stay here between sign-ins,
+          and K-Vista opens a connection to every one of them after you sign
+          in, in parallel, and keeps it open, so picking a cluster is instant.
+          Private clusters connect through an SSM tunnel on their bastion host.
+        </p>
+      )}
       {saved.length === 0 && others.length === 0 ? (
         <p className="muted">
-          No clusters yet. They appear here after a scan, or add one below.
+          {folder
+            ? "No clusters in the folder yet. Kubeconfig folder shows which files were skipped and why."
+            : "No clusters yet. They appear here after a scan, or add one below."}
         </p>
       ) : (
         <table>
@@ -186,12 +202,14 @@ export function MyClusters({
         </table>
       )}
       <ErrorLine error={error ?? list.error} />
-      <AddCluster
-        available={available}
-        signedIn={signedIn}
-        busy={busy}
-        onAdd={(c) => run("add", () => setup.addCluster(c))}
-      />
+      {!folder && (
+        <AddCluster
+          available={available}
+          signedIn={signedIn}
+          busy={busy}
+          onAdd={(c) => run("add", () => setup.addCluster(c))}
+        />
+      )}
     </div>
   );
 }

@@ -46,6 +46,22 @@ func (m *Manager) Checks() map[string]ClusterCheck {
 // the connection open, so picking a cluster later is instant. It is
 // read-only. Contexts that are already being connected are skipped.
 func (m *Manager) CheckClusters(contexts []string) {
+	if m.FolderOnly() {
+		// Only the folder's clusters exist now; AWS setup asks to check
+		// its saved ones, which are left out.
+		list, _, _ := kube.Contexts(m.KubeOptions())
+		known := map[string]bool{}
+		for _, c := range list {
+			known[c.Name] = true
+		}
+		kept := contexts[:0:0]
+		for _, c := range contexts {
+			if known[c] {
+				kept = append(kept, c)
+			}
+		}
+		contexts = kept
+	}
 	var todo []string
 	for _, c := range contexts {
 		if cur, ok := m.Checks()[c]; ok && cur.State == "checking" {
@@ -110,6 +126,7 @@ func contains(s string, subs ...string) bool {
 // one is pinged, otherwise its tunnel and client are opened. The connection
 // stays open (the keep-alive loop looks after it) until Close.
 func (m *Manager) warmOne(ctx context.Context, name string) error {
+	gen := m.folderGen.Load()
 	m.mu.RLock()
 	existing := m.conns[name]
 	m.mu.RUnlock()
@@ -131,7 +148,7 @@ func (m *Manager) warmOne(ctx context.Context, name string) error {
 	}
 	var cluster *onboard.Cluster
 	var tunnel *onboard.Tunnel
-	if st, err := onboard.LoadState(m.paths); err == nil {
+	if st, err := m.awsState(); err == nil {
 		if c := st.ClusterByContext(name); c != nil {
 			cc := *c
 			cluster = &cc
@@ -151,6 +168,9 @@ func (m *Manager) warmOne(ctx context.Context, name string) error {
 	c, err := kube.New(withContext(m.KubeOptions(), name))
 	if err == nil {
 		err = probe(ctx, c)
+	}
+	if err == nil && m.folderGen.Load() != gen {
+		err = errFolderChanged
 	}
 	if err != nil {
 		tunnel.Stop()
@@ -269,7 +289,7 @@ func (m *Manager) explainFor(name string, err error) error {
 	if h := m.folderHint(name, err); h != "" {
 		return errors.New(h)
 	}
-	st, serr := onboard.LoadState(m.paths)
+	st, serr := m.awsState()
 	if serr == nil {
 		if c := st.ClusterByContext(name); c != nil && c.Access == onboard.AccessDirect &&
 			contains(err.Error(), "no answer", "i/o timeout", "timeout", "no such host", "connection refused", "unreachable", "dial tcp", "deadline exceeded", "EOF") {

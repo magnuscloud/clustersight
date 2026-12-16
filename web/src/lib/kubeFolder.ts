@@ -30,6 +30,15 @@ export function lockedReason(st: KubeconfigFolderStatus): string {
   return "";
 }
 
+/**
+ * The folder whose clusters are the only ones K-Vista lists, or "" when no
+ * folder is set or a --kubeconfig file is used instead for this run.
+ */
+export function folderInUse(st?: KubeconfigFolderStatus): string {
+  if (!st?.folder || st.overridden) return "";
+  return st.folder;
+}
+
 /** Where a cluster came from, for a row's second line. */
 export function originLabel(c: { source: string; file?: string }): string {
   if (c.source === "folder" && c.file)
