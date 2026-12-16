@@ -2,9 +2,11 @@ package inspect
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -88,4 +90,45 @@ func containsInt(l []int, n int) bool {
 		}
 	}
 	return false
+}
+
+func TestOldFailuresDecayAndCronJobsShowTheirState(t *testing.T) {
+	old := job("ops", "mira-backuprestore-export-20250911", true, "", t0.Add(-90*24*time.Hour))
+	old.Status.Conditions[0].LastTransitionTime = metav1.NewTime(t0.Add(-90 * 24 * time.Hour))
+	yesterday := job("ops", "reindex", true, "", t0.Add(-30*time.Hour))
+	recovered := job("ops", "sync-1", true, "sync", t0.Add(-3*time.Hour))
+	failing := job("ops", "report-1", true, "report", t0.Add(-2*time.Hour))
+	cronSync := &batchv1.CronJob{ObjectMeta: metav1.ObjectMeta{Namespace: "ops", Name: "sync"},
+		Status: batchv1.CronJobStatus{LastSuccessfulTime: ptr(metav1.NewTime(t0.Add(-time.Hour)))}}
+	cronReport := &batchv1.CronJob{ObjectMeta: metav1.ObjectMeta{Namespace: "ops", Name: "report"}, Spec: batchv1.CronJobSpec{Schedule: "0 * * * *"},
+		Status: batchv1.CronJobStatus{LastScheduleTime: ptr(metav1.NewTime(t0.Add(-2 * time.Hour))), LastSuccessfulTime: ptr(metav1.NewTime(t0.Add(-5 * 24 * time.Hour)))}}
+	in := newTestInspector(readyNode("n", true), old, yesterday, recovered, failing, cronSync, cronReport)
+	in.now = func() time.Time { return t0 }
+	h, err := in.Health(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := find(h, "Job", "ops/mira-backuprestore-export-20250911"); f == nil || !f.Stale || f.Severity != StatusWarning || !strings.Contains(f.Message, "3 months ago") {
+		t.Errorf("a months-old failed Job should be stale: %+v", f)
+	}
+	if f := find(h, "Job", "ops/reindex"); f == nil || f.Stale || f.Severity != StatusWarning {
+		t.Errorf("a day-old failure is a warning: %+v", f)
+	}
+	if find(h, "CronJob", "ops/sync") != nil {
+		t.Error("a CronJob whose later run succeeded is not a finding")
+	}
+	f := find(h, "CronJob", "ops/report")
+	if f == nil || f.Severity != StatusCritical || !strings.Contains(f.Message, "Now: runs on schedule 0 * * * *, last scheduled 2h ago, last success 5 days ago") {
+		t.Errorf("CronJob finding = %+v", f)
+	}
+	if h.Status != StatusCritical {
+		t.Errorf("status = %s", h.Status)
+	}
+
+	// Without the failing CronJob, only stale history and a warning remain.
+	in = newTestInspector(readyNode("n", true), old, pod("kube-system", "coredns-x", corev1.PodRunning, waiting("coredns", "CrashLoopBackOff", 3)))
+	in.now = func() time.Time { return t0 }
+	if h, _ = in.Health(context.Background()); h.Status != StatusWarning {
+		t.Errorf("stale history and a system namespace problem give Warning, got %s", h.Status)
+	}
 }

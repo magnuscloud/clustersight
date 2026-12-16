@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { EnvBadge, Impact } from "../components/Triage";
+import { EnvBadge, Impact, MarkControl, MarkedList, useShowSystem } from "../components/Triage";
+import { useMarks, type Marks } from "../lib/marks";
 import { assessDetail } from "../lib/triage";
 import { NamespaceSelect, SearchBox, useNamespace } from "../components/Filters";
 import { Empty, Page } from "../components/Page";
@@ -32,7 +33,7 @@ interface Props {
 /** One assessment page: findings with evidence, and the checks behind them. */
 export function Assessment({ title, subtitle, areas }: Props) {
   const [ns] = useNamespace();
-  const [system, setSystem] = useState(false);
+  const [system, setSystem] = useShowSystem();
   const [q, setQ] = useState("");
   const [sev, setSev] = useState<AssessSeverity | "">("");
   const [tab, setTab] = useState<AssessArea | "">("");
@@ -41,6 +42,7 @@ export function Assessment({ title, subtitle, areas }: Props) {
   const [view, setView] = useState<"grouped" | "each">("grouped");
   const [open, setOpen] = useState<string>();
   const { data, error, loading, refreshedAt, reload } = useApi((s) => api.assess(system, s), [system], 120_000);
+  const marks = useMarks(data?.context);
 
   const inAreas = (a: AssessArea) => areas.some((x) => x.area === a) && (!tab || tab === a);
   const findings = useMemo(
@@ -58,9 +60,12 @@ export function Assessment({ title, subtitle, areas }: Props) {
   );
   const inFindings = useMemo(() => new Set(findings), [findings]);
   const groups = useMemo(
-    () => groupsOf(data).filter((g) => inAreas(g.area) && g.members.some((m) => inFindings.has(data!.findings[m]))),
+    () =>
+      groupsOf(data).filter(
+        (g) => inAreas(g.area) && marks.mode(g.key) !== "suppress" && g.members.some((m) => inFindings.has(data!.findings[m])),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, inFindings, tab, areas],
+    [data, inFindings, tab, areas, marks.marks],
   );
   const allGroups = groupsOf(data).filter((g) => inAreas(g.area));
   const checks = (data?.checks ?? []).filter((c) => inAreas(c.area));
@@ -153,7 +158,7 @@ export function Assessment({ title, subtitle, areas }: Props) {
             {findings.length === 0 ? (
               <Empty>{all.length === 0 ? "Every check passed." : "No findings match the filters."}</Empty>
             ) : view === "grouped" ? (
-              <GroupTable data={data} groups={groups} shown={inFindings} envRule={data.envRule} />
+              <GroupTable data={data} groups={groups} shown={inFindings} envRule={data.envRule} marks={marks} />
             ) : (
               <table>
                 <thead>
@@ -215,6 +220,7 @@ export function Assessment({ title, subtitle, areas }: Props) {
               ))}
             </div>
           )}
+          <MarkedList marks={marks} />
           <p className="muted small">
             Each finding comes from a deterministic check against the fields and events it cites. No AI model is used, nothing in the cluster is
             changed, and Secret values are never read.
@@ -243,7 +249,19 @@ function groupsOf(data?: AssessReport): AssessGroup[] {
   }));
 }
 
-function GroupTable({ data, groups, shown, envRule }: { data: AssessReport; groups: AssessGroup[]; shown: Set<AssessFinding>; envRule?: string }) {
+function GroupTable({
+  data,
+  groups,
+  shown,
+  envRule,
+  marks,
+}: {
+  data: AssessReport;
+  groups: AssessGroup[];
+  shown: Set<AssessFinding>;
+  envRule?: string;
+  marks: Marks;
+}) {
   const [open, setOpen] = useState<string>();
   const [openFinding, setOpenFinding] = useState<number>();
   return (
@@ -254,6 +272,7 @@ function GroupTable({ data, groups, shown, envRule }: { data: AssessReport; grou
           <th>Severity</th>
           <th>Check</th>
           <th>Issue</th>
+          <th />
         </tr>
       </thead>
       <tbody>
@@ -262,7 +281,11 @@ function GroupTable({ data, groups, shown, envRule }: { data: AssessReport; grou
           const members = g.members.filter((m) => shown.has(data.findings[m]));
           return (
             <Fragment key={g.key}>
-              <tr className="clickable" onClick={() => setOpen(isOpen ? undefined : g.key)} aria-expanded={isOpen}>
+              <tr
+                className={`clickable${marks.mode(g.key) === "ack" ? " marked" : ""}`}
+                onClick={() => setOpen(isOpen ? undefined : g.key)}
+                aria-expanded={isOpen}
+              >
                 <td>
                   <Impact value={g.impact} />
                 </td>
@@ -277,10 +300,13 @@ function GroupTable({ data, groups, shown, envRule }: { data: AssessReport; grou
                     {members.length !== g.count ? ` (${members.length} match the filters)` : ""}
                   </div>
                 </td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <MarkControl marks={marks} k={g.key} label={`${g.check} ${g.title}${g.namespace ? ` in ${g.namespace}` : ""}`} />
+                </td>
               </tr>
               {isOpen && (
                 <tr className="detail">
-                  <td colSpan={4}>
+                  <td colSpan={5}>
                     <ul className="members">
                       {members.map((m) => {
                         const f = data.findings[m];

@@ -322,6 +322,14 @@ A large cluster can produce hundreds of findings for a handful of real problems.
 
 **How production is told from non-production.** The namespace decides first: an `env`, `environment`, `app.kubernetes.io/environment` or `stage` label, then words in its name (`prod`, `production`, `prd`, `live` are production; `dev`, `test`, `qa`, `uat`, `stage`, `staging`, `sandbox`, `preprod`, `nonprod` and similar are not). When the namespace says nothing, the cluster's context name is read the same way (`helios-prod-001` is production). Anything still unclear ranks between the two. Label your namespaces with `env: prod` for the most accurate ranking.
 
+## Cutting the noise
+
+- **System namespaces are hidden by default.** Findings in `kube-*`, `*-system`, `tigera-operator`, `calico-system`, `amazon-cloudwatch` and `cert-manager` are left out of Fix first, the root-cause list, the assessment and Diagnose until you tick *System namespaces*. A note says how many are hidden. A system problem never makes the whole cluster Critical on its own; it counts as Warning.
+- **Acknowledge or suppress.** Every issue has a menu to acknowledge it (it stays, dimmed, and leaves Fix first) or suppress it (it is hidden), for 7, 30 or 90 days or until undone. Marks expire by themselves and are listed under *Acknowledged and suppressed*, where each can be undone. They are kept in this browser's local storage, per cluster: nothing is written to the cluster, and another browser or computer starts clean.
+- **Scaled-to-zero workloads.** A Service with no pods is not flagged (NET-01) when its selector matches a Deployment or StatefulSet scaled to 0, a CronJob, or a Job between runs. A note counts them.
+- **Old failures fade.** A failed Job counts as Critical only in its first day, then Warning. After 7 days it is marked *stale*: it ranks low, stays out of Fix first and Diagnose (unless you show stale ones) and does not set the cluster's status. A failed Job whose CronJob has since succeeded is not reported.
+- **CronJobs show their current state.** A failed CronJob run says what the CronJob is doing now, for example "Now: runs on schedule 0 * * * *, last scheduled 2h ago, last success 5 days ago", or that it is suspended (which also makes it stale).
+
 ## Assessments and the multi-cluster view
 
 **Networking** and **Security** in the UI (or `kvista assess`) run 37 read-only checks, each finding citing the fields or events it is based on:

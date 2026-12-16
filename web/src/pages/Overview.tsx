@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Page";
 import { StatusBadge } from "../components/StatusBadge";
-import { FixFirst, HealthGroups } from "../components/Triage";
+import { FixFirst, HealthGroups, MarkControl, MarkedList, useShowSystem } from "../components/Triage";
+import { useMarks } from "../lib/marks";
 import { api, reportURL } from "../lib/api";
 import { fixFirst, healthGroups } from "../lib/triage";
 import type { AssessReport } from "../lib/types";
@@ -50,7 +51,9 @@ export function Overview() {
   );
   const info = useApi((s) => api.info(s), [], 60_000);
   const assessOn = !!info.data?.assess;
-  const assess = useApi((s) => (assessOn ? api.assess(false, s) : Promise.resolve(undefined)), [assessOn], 120_000);
+  const [showSystem, setShowSystem] = useShowSystem();
+  const assess = useApi((s) => (assessOn ? api.assess(showSystem, s) : Promise.resolve(undefined)), [assessOn, showSystem], 120_000);
+  const marks = useMarks(h?.context);
   const [params, setParams] = useSearchParams();
   const openGroup = params.get("group") ?? undefined;
   const toggle = (key: string) => {
@@ -60,8 +63,10 @@ export function Overview() {
     setParams(next, { replace: true });
   };
   const [all, setAll] = useState(false);
-  const groups = h ? healthGroups(h) : [];
-  const top = fixFirst(h, assess.data);
+  const allGroups = h ? healthGroups(h) : [];
+  const systemGroups = allGroups.filter((g) => g.system);
+  const groups = allGroups.filter((g) => (showSystem || !g.system) && marks.mode(g.key) !== "suppress");
+  const top = fixFirst(h, assess.data, { system: showSystem, hidden: (k) => !!marks.mode(k) });
   const changedNs = useChanged(
     h?.namespaces,
     (n) => n.name,
@@ -78,6 +83,10 @@ export function Overview() {
       onRefresh={reload}
       actions={
         <>
+          <label className="check" title="Show kube-* and *-system namespaces, hidden by default">
+            <input type="checkbox" checked={showSystem} onChange={(e) => setShowSystem(e.target.checked)} /> System namespaces
+            {!showSystem && systemGroups.length > 0 ? ` (${systemGroups.length} hidden)` : ""}
+          </label>
           <a className="btn" href={reportURL("md")} download>
             Export Markdown
           </a>
@@ -163,7 +172,14 @@ export function Overview() {
             </div>
           )}
 
-          <FixFirst items={top} envRule={h.envRule} loading={assessOn && !assess.data && !assess.error} />
+          <FixFirst
+            items={top}
+            envRule={h.envRule}
+            loading={assessOn && !assess.data && !assess.error}
+            actions={(i) => <MarkControl marks={marks} k={i.key} label={i.title} />}
+          />
+
+          <MarkedList marks={marks} />
 
           <AssessSummary data={assess.data} />
 
@@ -175,11 +191,33 @@ export function Overview() {
                   {groups.length} issues · {h.findings.length} findings
                 </span>
               </div>
-              <HealthGroups h={h} groups={groups} open={openGroup} onToggle={toggle} changed={changedFindings} limit={all || groups.findIndex((g) => g.key === openGroup) >= 25 ? undefined : 25} />
+              <HealthGroups
+                h={h}
+                groups={groups}
+                open={openGroup}
+                onToggle={toggle}
+                changed={changedFindings}
+                dim={(g) => marks.mode(g.key) === "ack"}
+                actions={(g) => <MarkControl marks={marks} k={g.key} label={g.count === 1 ? `${h.findings[g.members[0]]?.kind} ${h.findings[g.members[0]]?.name}` : g.title} />} limit={all || groups.findIndex((g) => g.key === openGroup) >= 25 ? undefined : 25} />
               {groups.length > 25 && (
                 <button type="button" className="btn btn-small" onClick={() => setAll(!all)}>
                   {all ? "Show the top 25" : `Show all ${groups.length}`}
                 </button>
+              )}
+              {!showSystem && systemGroups.length > 0 && (
+                <p className="muted small">
+                  {systemGroups.length} issues in system namespaces (kube-*, *-system) are hidden
+                  {systemGroups.some((g) => g.severity === "Critical") ? ", some of them critical" : ""}.{" "}
+                  <button type="button" className="linkish" onClick={() => setShowSystem(true)}>
+                    Show them
+                  </button>
+                </p>
+              )}
+              {allGroups.some((g) => g.stale) && (
+                <p className="muted small">
+                  Stale: failures more than a week old that nothing has retried, and suspended CronJobs. They rank low and do not set the
+                  cluster's status.
+                </p>
               )}
             </div>
             <div className="card">

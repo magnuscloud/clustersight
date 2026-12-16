@@ -41,6 +41,7 @@ func Run(ctx context.Context, src Source, o Options) (*Report, error) {
 	if o.Area == "" || o.Area == Config {
 		a.config()
 	}
+	a.dropSystem()
 	a.rate()
 	a.r.Notes = append(a.r.Notes, a.notes...)
 	if len(a.r.Unreadable) > 0 {
@@ -58,6 +59,8 @@ type run struct {
 	o     Options
 	r     *Report
 	notes []string
+	// idleServices have no pods because their workload runs none on purpose.
+	idleServices int
 
 	workloads []workload
 	// owner maps namespace/pod to its top-level controller.
@@ -82,6 +85,9 @@ type backend struct {
 	ready     int
 	sliceSeen bool // an EndpointSlice exists for the Service
 	sliceUp   int  // ready endpoints in its slices
+	// idle is a workload the selector matches that runs no pods on
+	// purpose: scaled to zero, or a Job or CronJob between runs.
+	idle *Resource
 }
 
 func (b *backend) hasReady() bool { return b.sliceUp > 0 || b.ready > 0 }
@@ -101,6 +107,31 @@ func (a *run) add(id string, sev Severity, res Resource, msg string, evidence []
 }
 
 func (a *run) skipNS(ns string) bool { return !a.o.IncludeSystem && systemNamespace(ns) }
+
+// dropSystem leaves out findings on objects in system namespaces unless
+// they are asked for. Cluster DNS stays: every workload depends on it.
+func (a *run) dropSystem() {
+	if a.o.IncludeSystem {
+		return
+	}
+	kept, dropped := a.r.Findings[:0], 0
+	for _, f := range a.r.Findings {
+		ns := f.Resource.Namespace
+		if f.Resource.Kind == "Namespace" {
+			ns = f.Resource.Name
+		}
+		if ns != "" && systemNamespace(ns) && f.Check != "NET-06" && f.Check != "NET-07" {
+			dropped++
+			continue
+		}
+		kept = append(kept, f)
+	}
+	a.r.Findings = kept
+	if dropped > 0 {
+		a.notes = append(a.notes, fmt.Sprintf("%s on objects in system namespaces are hidden; tick System namespaces (--include-system) to see them.",
+			plural(dropped, "finding", "findings")))
+	}
+}
 
 // index builds the lookups the checks share.
 func (a *run) index() {
@@ -250,6 +281,7 @@ func (a *run) index() {
 			}
 		}
 	}
+	a.findIdle()
 	for _, sl := range s.slices {
 		b := a.backends[key(sl.Namespace, sl.Labels["kubernetes.io/service-name"])]
 		if b == nil {
@@ -269,6 +301,50 @@ func (a *run) index() {
 		k := e.InvolvedObject.Kind + "/" + key(e.InvolvedObject.Namespace, e.InvolvedObject.Name)
 		if len(a.warnings[k]) < 3 {
 			a.warnings[k] = append(a.warnings[k], fmt.Sprintf("Event %s (×%d): %s", e.Reason, max(e.Count, 1), strings.TrimSpace(e.Message)))
+		}
+	}
+}
+
+// findIdle marks the Services with no pods whose selector matches a
+// workload that runs none on purpose, so an empty Service there is not a
+// fault.
+func (a *run) findIdle() {
+	type tmpl struct {
+		res    Resource
+		labels map[string]string
+	}
+	var idle []tmpl
+	for i := range a.s.deployments {
+		d := &a.s.deployments[i]
+		if d.Spec.Replicas != nil && *d.Spec.Replicas == 0 {
+			idle = append(idle, tmpl{Resource{"Deployment", d.Namespace, d.Name}, d.Spec.Template.Labels})
+		}
+	}
+	for i := range a.s.statefulSets {
+		d := &a.s.statefulSets[i]
+		if d.Spec.Replicas != nil && *d.Spec.Replicas == 0 {
+			idle = append(idle, tmpl{Resource{"StatefulSet", d.Namespace, d.Name}, d.Spec.Template.Labels})
+		}
+	}
+	for i := range a.s.cronJobs {
+		d := &a.s.cronJobs[i]
+		idle = append(idle, tmpl{Resource{"CronJob", d.Namespace, d.Name}, d.Spec.JobTemplate.Spec.Template.Labels})
+	}
+	for i := range a.s.jobs {
+		d := &a.s.jobs[i]
+		idle = append(idle, tmpl{Resource{"Job", d.Namespace, d.Name}, d.Spec.Template.Labels})
+	}
+	for _, b := range a.backends {
+		if len(b.pods) > 0 || len(b.svc.Spec.Selector) == 0 {
+			continue
+		}
+		sel := labels.SelectorFromSet(b.svc.Spec.Selector)
+		for _, t := range idle {
+			if t.res.Namespace == b.svc.Namespace && len(t.labels) > 0 && sel.Matches(labels.Set(t.labels)) {
+				r := t.res
+				b.idle = &r
+				break
+			}
 		}
 	}
 }

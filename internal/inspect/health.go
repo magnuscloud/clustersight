@@ -198,6 +198,11 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 			}
 		}
 	}
+	cronOf := map[string]*batchv1.CronJob{}
+	for i := range crons {
+		cronOf[crons[i].Namespace+"/"+crons[i].Name] = &crons[i]
+	}
+	now := in.now()
 	for i := range jobInfos {
 		j := &jobInfos[i]
 		if j.Status != StatusCritical && !(j.Failed > 0 && j.Active > 0) {
@@ -206,6 +211,11 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		key := j.Namespace + "/" + j.Name
 		if j.CronJob != "" && latestOfCron[j.Namespace+"/"+j.CronJob] != j {
 			continue // an older run of a CronJob; only the latest counts
+		}
+		failedAt := jobFailedAt(&jobs[i])
+		cj := cronOf[j.Namespace+"/"+j.CronJob]
+		if cj != nil && cj.Status.LastSuccessfulTime != nil && cj.Status.LastSuccessfulTime.After(failedAt) {
+			continue // a later run succeeded and its Job was cleaned up
 		}
 		sev, msg := StatusCritical, "Job failed"
 		if j.Status != StatusCritical {
@@ -222,16 +232,39 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		if f := podFailure[key]; f != "" {
 			msg += "; last failure: " + f
 		}
+		// Old failures decay: a day old is a warning, a week old is stale
+		// history that nothing waits on.
+		stale := false
+		if j.Status == StatusCritical && !failedAt.IsZero() {
+			age := now.Sub(failedAt)
+			msg += "; failed " + since(age) + " ago"
+			switch {
+			case age > staleAfter:
+				sev, stale = StatusWarning, true
+			case age > 24*time.Hour:
+				sev = StatusWarning
+			}
+		}
 		kind, name := "Job", key
 		if j.CronJob != "" {
 			kind, name = "CronJob", j.Namespace+"/"+j.CronJob
 			msg = "latest run " + j.Name + ": " + msg
+			if cj != nil {
+				state, suspended := cronState(cj, now)
+				msg += ". Now: " + state
+				if suspended {
+					stale = true
+					if sev == StatusCritical {
+						sev = StatusWarning
+					}
+				}
+			}
 		} else {
 			notes.set(kind, name, jobCause(j.Namespace, j.Name))
 		}
 		nsFor(j.Namespace).Status = worse(nsFor(j.Namespace).Status, sev)
 		h.add(Finding{Severity: sev, Kind: kind, Name: name, Reason: firstNonEmpty(j.Reason, "BackoffLimitExceeded"), Message: msg,
-			Evidence: ev.of(j.Namespace, "Job", j.Name)})
+			Evidence: ev.of(j.Namespace, "Job", j.Name), Stale: stale})
 	}
 	h.Jobs.CronJobs = len(crons)
 	for i := range crons {
@@ -379,6 +412,63 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 	sort.Slice(h.Namespaces, func(i, j int) bool { return h.Namespaces[i].Name < h.Namespaces[j].Name })
 	h.rate(notes, meta)
 	return h, nil
+}
+
+// staleAfter is when a failure becomes history: a Job that failed longer
+// ago than this and was never retried is not something anyone waits on.
+const staleAfter = 7 * 24 * time.Hour
+
+// jobFailedAt is when a Job failed: its Failed condition's transition
+// time, else when it started or was created.
+func jobFailedAt(j *batchv1.Job) time.Time {
+	for _, c := range j.Status.Conditions {
+		if c.Type == batchv1.JobFailed && c.Status == corev1.ConditionTrue && !c.LastTransitionTime.IsZero() {
+			return c.LastTransitionTime.Time
+		}
+	}
+	if j.Status.StartTime != nil {
+		return j.Status.StartTime.Time
+	}
+	return j.CreationTimestamp.Time
+}
+
+// cronState is a CronJob's current state in words, and whether it is
+// suspended (so it will not run again until someone resumes it).
+func cronState(c *batchv1.CronJob, now time.Time) (string, bool) {
+	var parts []string
+	suspended := c.Spec.Suspend != nil && *c.Spec.Suspend
+	if suspended {
+		parts = append(parts, "suspended")
+	} else if c.Spec.Schedule != "" {
+		parts = append(parts, "runs on schedule "+c.Spec.Schedule)
+	}
+	if n := len(c.Status.Active); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d run%s active", n, map[bool]string{true: "", false: "s"}[n == 1]))
+	}
+	if t := c.Status.LastScheduleTime; t != nil {
+		parts = append(parts, "last scheduled "+since(now.Sub(t.Time))+" ago")
+	}
+	if t := c.Status.LastSuccessfulTime; t != nil {
+		parts = append(parts, "last success "+since(now.Sub(t.Time))+" ago")
+	} else {
+		parts = append(parts, "no successful run on record")
+	}
+	return strings.Join(parts, ", "), suspended
+}
+
+// since is a rough duration: "40m", "5h", "3 days", "2 months".
+func since(d time.Duration) string {
+	switch {
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", max(int(d.Minutes()), 1))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	case d < 60*24*time.Hour:
+		return fmt.Sprintf("%d days", int(d.Hours()/24))
+	case d < 730*24*time.Hour:
+		return fmt.Sprintf("%d months", int(d.Hours()/24/30))
+	}
+	return fmt.Sprintf("%d years", int(d.Hours()/24/365))
 }
 
 func jobInfo(j *batchv1.Job) JobInfo {

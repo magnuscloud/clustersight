@@ -15,6 +15,10 @@ import (
 
 func (a *run) network() {
 	a.services()
+	if a.idleServices > 0 {
+		a.notes = append(a.notes, fmt.Sprintf("%s with no pods select a workload that is scaled to zero or a Job or CronJob between runs; they are not flagged (NET-01).",
+			plural(a.idleServices, "Service", "Services")))
+	}
 	a.dns()
 	a.ingresses()
 	a.policies()
@@ -54,6 +58,9 @@ func (a *run) services() {
 		switch {
 		case b.sliceUp > 0:
 			// The endpoints controller (or a manual slice) found backends.
+		case len(b.pods) == 0 && b.idle != nil:
+			// Its workload is scaled to zero or runs only now and then.
+			a.idleServices++
 		case len(b.pods) == 0:
 			ev := []string{"spec.selector: " + sel, "Pods matching the selector in " + svc.Namespace + ": 0", sliceEv}
 			if near := a.nearLabels(svc.Namespace, svc.Spec.Selector); near != "" {
@@ -371,6 +378,9 @@ func (a *run) ingresses() {
 					[]string{fmt.Sprintf("rule %s → service %s port %s", r.path, be.Name, port), "Service ports (name:port): " + strings.Join(have, ", ")},
 					"Use one of the Service's port names or numbers.", "")
 				continue
+			}
+			if len(b.svc.Spec.Selector) > 0 && !b.hasReady() && len(b.pods) == 0 && b.idle != nil {
+				continue // the backend is scaled to zero on purpose
 			}
 			if len(b.svc.Spec.Selector) > 0 && !b.hasReady() {
 				reported[id] = true

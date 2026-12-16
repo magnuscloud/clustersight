@@ -143,7 +143,6 @@ func (h *ClusterHealth) add(f Finding) {
 	}
 	f.Evidence = kept
 	h.Findings = append(h.Findings, f)
-	h.Status = worse(h.Status, f.Severity)
 }
 
 func severityRank(s Status) int {

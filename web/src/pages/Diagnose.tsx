@@ -6,6 +6,8 @@ import { api, findingTarget, rcaPath, reportURL } from "../lib/api";
 import { useNamespace } from "../components/Filters";
 import { useApi } from "../lib/useApi";
 import { ResourceLink } from "../components/ResourceLink";
+import { EnvBadge, MarkControl, useShowSystem } from "../components/Triage";
+import { useMarks } from "../lib/marks";
 
 /** Problems K-Vista can diagnose, and a form to diagnose any workload. */
 export function Diagnose() {
@@ -17,10 +19,21 @@ export function Diagnose() {
     reload,
   } = useApi((s) => api.health(s), [], 30_000, ["pods", "deployments", "jobs"]);
   const [ns, setNs] = useNamespace();
-  const all = (h?.findings ?? []).flatMap((f) => {
-    const t = findingTarget(f);
-    return t ? [{ f, t }] : [];
-  });
+  const [showSystem, setShowSystem] = useShowSystem();
+  const marks = useMarks(h?.context);
+  const [showStale, setShowStale] = useState(false);
+  const found = (h?.findings ?? [])
+    .flatMap((f) => {
+      const t = findingTarget(f);
+      return t ? [{ f, t }] : [];
+    })
+    .sort((a, b) => (b.f.impact ?? 0) - (a.f.impact ?? 0));
+  const hiddenBy = (f: (typeof found)[number]["f"]) =>
+    (f.system && !showSystem ? "system" : f.stale && !showStale ? "stale" : marks.mode(f.group ?? "") === "suppress" ? "suppressed" : "");
+  const all = found.filter(({ f }) => !hiddenBy(f));
+  const hiddenSystem = found.filter(({ f }) => hiddenBy(f) === "system").length;
+  const hiddenStale = found.filter(({ f }) => hiddenBy(f) === "stale").length;
+  const hiddenSuppressed = found.filter(({ f }) => hiddenBy(f) === "suppressed").length;
   const problems = ns ? all.filter(({ t }) => t.namespace === ns) : all;
   // Every namespace, with how many failing workloads it has.
   const counts = new Map<string, number>();
@@ -47,6 +60,9 @@ export function Diagnose() {
               ))}
             </select>
           </label>
+          <label className="check" title="Show kube-* and *-system namespaces, hidden by default">
+            <input type="checkbox" checked={showSystem} onChange={(e) => setShowSystem(e.target.checked)} /> System namespaces
+          </label>
           <a className="btn" href={reportURL("md")} download>
             Report (Markdown)
           </a>
@@ -68,13 +84,17 @@ export function Diagnose() {
                 <th>Workload</th>
                 <th>Symptom</th>
                 <th />
+                <th />
               </tr>
             </thead>
             <tbody>
               {problems.map(({ f, t }) => (
-                <tr key={`${t.kind}/${t.namespace}/${t.name}`}>
+                <tr
+                  key={`${t.kind}/${t.namespace}/${t.name}`}
+                  className={f.group && marks.mode(f.group) === "ack" ? "marked" : undefined}
+                >
                   <td>
-                    <StatusBadge status={f.severity} />
+                    <StatusBadge status={f.severity} /> <EnvBadge env={f.env} title={h?.envRule} />
                   </td>
                   <td>
                     <span className="muted">{t.kind}</span>{" "}
@@ -88,10 +108,29 @@ export function Diagnose() {
                       Diagnose
                     </Link>
                   </td>
+                  <td>{f.group && <MarkControl marks={marks} k={f.group} label={`${t.kind} ${t.namespace}/${t.name}`} />}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+        {(hiddenSystem > 0 || hiddenStale > 0 || hiddenSuppressed > 0) && (
+          <p className="muted small">
+            Hidden:{" "}
+            {[
+              hiddenSystem > 0 && `${hiddenSystem} in system namespaces`,
+              hiddenStale > 0 && `${hiddenStale} stale (failed more than a week ago, or suspended)`,
+              hiddenSuppressed > 0 && `${hiddenSuppressed} suppressed`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            .{" "}
+            {hiddenStale > 0 && (
+              <button type="button" className="linkish" onClick={() => setShowStale(true)}>
+                Show stale
+              </button>
+            )}
+          </p>
         )}
       </div>
       <DiagnoseForm />

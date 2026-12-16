@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -16,6 +15,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+
+	"github.com/magnuscloud/k-vista/internal/triage"
 )
 
 // snapshot is everything the checks read, listed once.
@@ -271,6 +272,4 @@ func collect(ctx context.Context, cs kubernetes.Interface, area Area) (*snapshot
 
 // systemNamespace reports whether a namespace belongs to the platform
 // rather than to applications.
-func systemNamespace(ns string) bool {
-	return strings.HasPrefix(ns, "kube-") || strings.HasSuffix(ns, "-system") || ns == "gatekeeper-system" || ns == "tigera-operator"
-}
+func systemNamespace(ns string) bool { return triage.System(ns) }

@@ -194,6 +194,10 @@ func weightOf(f *Finding) triage.Weight {
 
 // rate fills each finding's namespace, environment and impact, sorts the
 // findings by impact and groups them by shared cause.
+//
+// The cluster's status is the worst finding that is not stale; a problem
+// in a system namespace raises it to Warning at most, since the platform's
+// own add-ons often carry long-known noise.
 func (h *ClusterHealth) rate(notes *triageNotes, m *clusterMeta) {
 	for i := range h.Findings {
 		f := &h.Findings[i]
@@ -203,6 +207,14 @@ func (h *ClusterHealth) rate(notes *triageNotes, m *clusterMeta) {
 		f.Env = triage.Env(f.Namespace, m.labels[f.Namespace], h.Context)
 		f.System = f.Namespace != "" && triage.System(f.Namespace)
 		f.Impact = triage.Score(levelOf(f.Severity), f.Env, weightOf(f), 1, f.Stale)
+		if f.Stale {
+			continue
+		}
+		s := f.Severity
+		if f.System && s == StatusCritical {
+			s = StatusWarning
+		}
+		h.Status = worse(h.Status, s)
 	}
 	causes := make([]cause, len(h.Findings))
 	for i := range h.Findings {

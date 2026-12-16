@@ -1,6 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { findingTarget, rcaPath } from "../lib/api";
+import { DURATIONS, type Marks } from "../lib/marks";
 import { ENV_LABEL, healthDetail, type FixItem } from "../lib/triage";
 import type { ClusterHealth, Env, Finding, FindingGroup } from "../lib/types";
 import { Empty } from "./Page";
@@ -112,7 +113,9 @@ export function HealthGroups({
   changed,
   actions,
   limit,
+  dim,
 }: {
+  dim?: (g: FindingGroup) => boolean;
   h: ClusterHealth;
   groups: FindingGroup[];
   open?: string;
@@ -140,7 +143,7 @@ export function HealthGroups({
           const hot = g.members.some((m) => changed?.has(`${h.findings[m]?.kind}/${h.findings[m]?.name}`));
           return (
             <Fragment key={g.key}>
-              <tr className={`${hot ? "changed" : ""}${g.stale ? " stale" : ""}${g.count > 1 ? " clickable" : ""}`} onClick={g.count > 1 ? () => onToggle(g.key) : undefined}>
+              <tr className={`${hot ? "changed" : ""}${g.stale ? " stale" : ""}${dim?.(g) ? " marked" : ""}${g.count > 1 ? " clickable" : ""}`} onClick={g.count > 1 ? () => onToggle(g.key) : undefined}>
                 <td>
                   <Impact value={g.impact} />
                 </td>
@@ -178,4 +181,94 @@ export function HealthGroups({
       </tbody>
     </table>
   );
+}
+
+/** Acknowledge or suppress an issue for a while, or undo it. */
+export function MarkControl({ marks, k, label }: { marks: Marks; k: string; label: string }) {
+  const m = marks.marks[k];
+  if (m) {
+    const until = m.until ? `until ${new Date(m.until).toLocaleDateString()}` : "until undone";
+    return (
+      <span className="mark">
+        <span className="chip" title={`Since ${new Date(m.at).toLocaleString()}`}>
+          {m.mode === "ack" ? "Acknowledged" : "Suppressed"} {until}
+        </span>
+        <button type="button" className="btn btn-small" onClick={() => marks.clear(k)}>
+          Undo
+        </button>
+      </span>
+    );
+  }
+  return (
+    <select
+      className="mark-select"
+      aria-label="Acknowledge or suppress"
+      title="Acknowledge keeps it listed but out of Fix first; suppress hides it. Kept in this browser only."
+      value=""
+      onChange={(e) => {
+        const [mode, days] = e.target.value.split(":");
+        if (mode === "ack" || mode === "suppress") marks.set(k, mode, days ? Number(days) : undefined, label);
+      }}
+    >
+      <option value="">Acknowledge…</option>
+      <optgroup label="Acknowledge (keep listed, leave out of Fix first)">
+        {DURATIONS.map((d) => (
+          <option key={`a${d.label}`} value={`ack:${d.days ?? ""}`}>
+            Acknowledge for {d.label}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Suppress (hide)">
+        {DURATIONS.map((d) => (
+          <option key={`s${d.label}`} value={`suppress:${d.days ?? ""}`}>
+            Suppress for {d.label}
+          </option>
+        ))}
+      </optgroup>
+    </select>
+  );
+}
+
+/** The acknowledged and suppressed issues of this cluster, to undo. */
+export function MarkedList({ marks }: { marks: Marks }) {
+  const entries = Object.entries(marks.marks).sort((a, b) => a[1].label.localeCompare(b[1].label));
+  if (entries.length === 0) return null;
+  return (
+    <details className="card marked-list">
+      <summary>
+        <h2>
+          Acknowledged and suppressed ({entries.length}) <span className="muted small">kept in this browser only</span>
+        </h2>
+      </summary>
+      <ul className="members">
+        {entries.map(([k, m]) => (
+          <li key={k}>
+            {m.label} <MarkControl marks={marks} k={k} label={m.label} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Whether to show system namespaces, remembered in this browser. */
+export function useShowSystem(): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(() => {
+    try {
+      return globalThis.localStorage?.getItem("kvista.showSystem") === "1";
+    } catch {
+      return false;
+    }
+  });
+  return [
+    v,
+    (x: boolean) => {
+      setV(x);
+      try {
+        globalThis.localStorage?.setItem("kvista.showSystem", x ? "1" : "0");
+      } catch {
+        // not remembered
+      }
+    },
+  ];
 }

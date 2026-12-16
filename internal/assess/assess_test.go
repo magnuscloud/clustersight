@@ -278,3 +278,39 @@ func TestIdleDaemonSetsAndHostNetworkPods(t *testing.T) {
 		t.Errorf("SEC-01 wording: %+v", f)
 	}
 }
+
+func TestScaledToZeroAndSystemServicesAreNotFlagged(t *testing.T) {
+	zero := int32(0)
+	svc := func(ns, name string, sel map[string]string) *corev1.Service {
+		return &corev1.Service{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
+			Spec: corev1.ServiceSpec{Selector: sel, Ports: []corev1.ServicePort{{Port: 80}}}}
+	}
+	idle := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "shop-dev", Name: "batch-api"},
+		Spec: appsv1.DeploymentSpec{Replicas: &zero, Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": "batch-api"}}}}}
+	cs := fake.NewSimpleClientset(
+		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "shop-dev"}},
+		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "kube-system"}},
+		idle,
+		svc("shop-dev", "batch-api", map[string]string{"app": "batch-api"}), // its Deployment is scaled to zero
+		svc("shop-dev", "typo", map[string]string{"app": "orderz"}),         // a real mistake
+		svc("kube-system", "metrics", map[string]string{"k8s-app": "gone"}), // platform noise
+	)
+	r := run(t, cs, assess.Options{Area: assess.Network})
+	if find(r, "NET-01", "Service shop-dev/batch-api") != nil {
+		t.Error("a Service whose workload is scaled to zero is not a finding")
+	}
+	if find(r, "NET-01", "Service shop-dev/typo") == nil {
+		t.Error("a selector that matches nothing still is")
+	}
+	if find(r, "NET-01", "Service kube-system/metrics") != nil {
+		t.Error("system namespaces are left out by default")
+	}
+	notes := strings.Join(r.Notes, " ")
+	if !strings.Contains(notes, "1 Service with no pods select") || !strings.Contains(notes, "system namespaces are hidden") {
+		t.Errorf("notes = %q", notes)
+	}
+	r = run(t, cs, assess.Options{Area: assess.Network, IncludeSystem: true})
+	if find(r, "NET-01", "Service kube-system/metrics") == nil {
+		t.Error("System namespaces shows them")
+	}
+}
