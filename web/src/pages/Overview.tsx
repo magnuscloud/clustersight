@@ -1,10 +1,13 @@
-import { Link } from "react-router-dom";
-import { Empty, Page } from "../components/Page";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Page } from "../components/Page";
 import { StatusBadge } from "../components/StatusBadge";
-import { api, findingTarget, rcaPath, reportURL } from "../lib/api";
+import { FixFirst, HealthGroups } from "../components/Triage";
+import { api, reportURL } from "../lib/api";
+import { fixFirst, healthGroups } from "../lib/triage";
+import type { AssessReport } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { useChanged } from "../lib/useChanged";
-import { ResourceLink } from "../components/ResourceLink";
 
 function Stat({
   label,
@@ -45,6 +48,20 @@ export function Overview() {
     (f) => `${f.kind}/${f.name}`,
     (f) => `${f.severity}|${f.message}`,
   );
+  const info = useApi((s) => api.info(s), [], 60_000);
+  const assessOn = !!info.data?.assess;
+  const assess = useApi((s) => (assessOn ? api.assess(false, s) : Promise.resolve(undefined)), [assessOn], 120_000);
+  const [params, setParams] = useSearchParams();
+  const openGroup = params.get("group") ?? undefined;
+  const toggle = (key: string) => {
+    const next = new URLSearchParams(params);
+    if (openGroup === key) next.delete("group");
+    else next.set("group", key);
+    setParams(next, { replace: true });
+  };
+  const [all, setAll] = useState(false);
+  const groups = h ? healthGroups(h) : [];
+  const top = fixFirst(h, assess.data);
   const changedNs = useChanged(
     h?.namespaces,
     (n) => n.name,
@@ -77,7 +94,7 @@ export function Overview() {
               label="Overall"
               value={h.status}
               tone={`tone-${h.status.toLowerCase()}`}
-              detail={`${h.findings.length} findings`}
+              detail={`${groups.length} issues · ${h.findings.length} findings`}
             />
             {h.unreadable?.includes("nodes") ? (
               <Stat
@@ -146,70 +163,25 @@ export function Overview() {
             </div>
           )}
 
-          <AssessSummary />
+          <FixFirst items={top} envRule={h.envRule} loading={assessOn && !assess.data && !assess.error} />
+
+          <AssessSummary data={assess.data} />
 
           <div className="grid-2">
             <div className="card">
-              <h2>Findings</h2>
-              {h.findings.length === 0 ? (
-                <Empty>No problems detected.</Empty>
-              ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Severity</th>
-                      <th>Resource</th>
-                      <th>Finding</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {h.findings.slice(0, 25).map((f, i) => (
-                      <tr
-                        key={i}
-                        className={
-                          changedFindings.has(`${f.kind}/${f.name}`)
-                            ? "changed"
-                            : ""
-                        }
-                      >
-                        <td>
-                          <StatusBadge status={f.severity} />
-                        </td>
-                        <td>
-                          <span className="muted">{f.kind}</span> {(() => { const i = f.name.indexOf("/"); return i < 0 ? <ResourceLink kind={f.kind} name={f.name} /> : <ResourceLink kind={f.kind} namespace={f.name.slice(0, i)} name={f.name.slice(i + 1)}>{f.name}</ResourceLink>; })()}
-                          {(() => {
-                            const t = findingTarget(f);
-                            return t ? (
-                              <div>
-                                <Link className="diag-link" to={rcaPath(t)}>
-                                  Find root cause →
-                                </Link>
-                              </div>
-                            ) : null;
-                          })()}
-                        </td>
-                        <td>
-                          {f.message}
-                          {f.evidence && f.evidence.length > 0 && (
-                            <ul className="evidence">
-                              {f.evidence.map((e) => (
-                                <li key={e}>{e}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {h.findings.length > 25 && (
-                <p className="muted small">
-                  Showing 25 of {h.findings.length}.
-                </p>
+              <div className="row card-head">
+                <h2>Findings by root cause</h2>
+                <span className="muted small">
+                  {groups.length} issues · {h.findings.length} findings
+                </span>
+              </div>
+              <HealthGroups h={h} groups={groups} open={openGroup} onToggle={toggle} changed={changedFindings} limit={all || groups.findIndex((g) => g.key === openGroup) >= 25 ? undefined : 25} />
+              {groups.length > 25 && (
+                <button type="button" className="btn btn-small" onClick={() => setAll(!all)}>
+                  {all ? "Show the top 25" : `Show all ${groups.length}`}
+                </button>
               )}
             </div>
-
             <div className="card">
               <h2>Namespaces</h2>
               <table>
@@ -252,11 +224,8 @@ export function Overview() {
 }
 
 /** The assessment at a glance, linking to the Networking and Security pages. */
-function AssessSummary() {
-  const info = useApi((s) => api.info(s), [], 60_000);
-  const enabled = !!info.data?.assess;
-  const { data } = useApi((s) => (enabled ? api.assess(false, s) : Promise.resolve(undefined)), [enabled], 120_000);
-  if (!enabled || !data) return null;
+function AssessSummary({ data }: { data?: AssessReport }) {
+  if (!data) return null;
   const pages: Record<string, string> = { network: "/network", security: "/security", config: "/security" };
   return (
     <div className="card assess-summary">
@@ -272,7 +241,8 @@ function AssessSummary() {
               {a.counts.high + a.counts.medium + a.counts.low === 0 && <StatusBadge status="healthy" label="all passed" />}
             </span>
             <span className="muted small">
-              {a.passed} of {a.checks} checks passed
+              {a.issues ? `${a.issues.high + a.issues.medium + a.issues.low} issues · ` : ""}
+              {a.counts.high + a.counts.medium + a.counts.low} findings · {a.passed} of {a.checks} checks passed
             </span>
           </Link>
         ))}

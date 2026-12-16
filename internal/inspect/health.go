@@ -77,6 +77,8 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 	}
 	h.WarningEvents = len(warnings)
 	ev := indexEvents(warnings)
+	meta := in.clusterMeta(ctx)
+	notes := &triageNotes{cause: map[string]cause{}}
 
 	// Nodes.
 	nodeReadable := !contains(h.Unreadable, "nodes")
@@ -87,6 +89,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		} else {
 			h.Nodes.NotReady++
 			h.add(Finding{Severity: StatusCritical, Kind: "Node", Name: n.Name, Reason: "NotReady", Message: "Node is NotReady", Evidence: ev.of("", "Node", n.Name)})
+			notes.set("Node", n.Name, cause{"nodes|NotReady", "nodes are NotReady"})
 		}
 		if len(n.Conditions) > 0 {
 			h.Nodes.Pressure++
@@ -114,6 +117,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 	// Volumes first, so pods can say which claim they wait for.
 	pvcState := map[string]corev1.PersistentVolumeClaimPhase{}
 	pvcWhy := map[string]string{}
+	pvcCause := map[string]cause{}
 	for i := range pvcs {
 		c := &pvcs[i]
 		key := c.Namespace + "/" + c.Name
@@ -138,6 +142,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 				why += " (storage class " + *sc + ")"
 			}
 			pvcWhy[key] = why
+			pvcCause[key] = claimCause(c, meta)
 			age := in.now().Sub(c.CreationTimestamp.Time)
 			// WaitForFirstConsumer claims are Pending until a pod uses
 			// them: only flag claims with warnings or that wait long.
@@ -149,6 +154,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 				nsFor(c.Namespace).Status = worse(nsFor(c.Namespace).Status, sev)
 				h.add(Finding{Severity: sev, Kind: "PersistentVolumeClaim", Name: key, Reason: firstReason(evidence, "Pending"),
 					Message: "claim is Pending: " + why, Evidence: evidence})
+				notes.set("PersistentVolumeClaim", key, pvcCause[key])
 			}
 		}
 	}
@@ -220,6 +226,8 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		if j.CronJob != "" {
 			kind, name = "CronJob", j.Namespace+"/"+j.CronJob
 			msg = "latest run " + j.Name + ": " + msg
+		} else {
+			notes.set(kind, name, jobCause(j.Namespace, j.Name))
 		}
 		nsFor(j.Namespace).Status = worse(nsFor(j.Namespace).Status, sev)
 		h.add(Finding{Severity: sev, Kind: kind, Name: name, Reason: firstNonEmpty(j.Reason, "BackoffLimitExceeded"), Message: msg,
@@ -243,11 +251,12 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 	for _, d := range deps {
 		depUnhealthy[d.Namespace+"/"+d.Name] = d.Status == StatusCritical || d.Status == StatusWarning
 	}
-	type cause struct {
+	type failingPod struct {
 		f    Finding
+		why  cause
 		more int
 	}
-	podCause := map[string]*cause{} // namespace/deployment
+	failing := map[string]*failingPod{} // namespace/deployment
 	h.Pods.Total = len(rawPods)
 	for i := range rawPods {
 		raw := &rawPods[i]
@@ -280,6 +289,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		evidence := ev.of(p.Namespace, "Pod", p.Name)
 		reason := firstNonEmpty(p.Reason, p.Phase)
 		msg := p.Message
+		var why cause
 		// Name the claim an unschedulable pod waits for, and why.
 		for _, v := range raw.Spec.Volumes {
 			if v.PersistentVolumeClaim == nil {
@@ -291,6 +301,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 				if w := pvcWhy[key]; w != "" {
 					msg += ": " + w
 				}
+				why = pvcCause[key]
 			}
 		}
 		// A readiness failure is clearer with the probe's own words.
@@ -309,16 +320,20 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 			text += fmt.Sprintf(" (%d restarts)", p.Restarts)
 		}
 		f := Finding{Severity: p.Status, Kind: "Pod", Name: p.Namespace + "/" + p.Name, Reason: reason, Message: text, Evidence: evidence}
+		if why.key == "" {
+			why = podCause(raw, text+" "+strings.Join(evidence, " "))
+		}
 		if dep := deploymentOf(raw); dep != "" && depUnhealthy[p.Namespace+"/"+dep] {
 			k := p.Namespace + "/" + dep
-			if c := podCause[k]; c == nil {
-				podCause[k] = &cause{f: f}
+			if c := failing[k]; c == nil {
+				failing[k] = &failingPod{f: f, why: why}
 			} else {
 				c.more++
 			}
 			continue
 		}
 		h.add(f)
+		notes.set("Pod", f.Name, why)
 	}
 
 	// Deployments.
@@ -329,7 +344,9 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		evidence := ev.of(d.Namespace, "Deployment", d.Name)
 		msg := fmt.Sprintf("%d/%d replicas available", d.Available, d.Desired)
 		reason := ""
-		if c := podCause[d.Namespace+"/"+d.Name]; c != nil {
+		c := failing[d.Namespace+"/"+d.Name]
+		if c != nil {
+			notes.set("Deployment", d.Namespace+"/"+d.Name, c.why)
 			_, pod, _ := strings.Cut(c.f.Name, "/")
 			msg += "; pod " + pod + " " + c.f.Message
 			if c.more > 0 {
@@ -360,9 +377,7 @@ func (in *Inspector) Health(ctx context.Context) (*ClusterHealth, error) {
 		h.Namespaces = append(h.Namespaces, *n)
 	}
 	sort.Slice(h.Namespaces, func(i, j int) bool { return h.Namespaces[i].Name < h.Namespaces[j].Name })
-	sort.SliceStable(h.Findings, func(i, j int) bool {
-		return severityRank(h.Findings[i].Severity) > severityRank(h.Findings[j].Severity)
-	})
+	h.rate(notes, meta)
 	return h, nil
 }
 

@@ -41,6 +41,7 @@ func Run(ctx context.Context, src Source, o Options) (*Report, error) {
 	if o.Area == "" || o.Area == Config {
 		a.config()
 	}
+	a.rate()
 	a.r.Notes = append(a.r.Notes, a.notes...)
 	if len(a.r.Unreadable) > 0 {
 		a.r.Notes = append(a.r.Notes, "K-Vista may not read "+strings.Join(a.r.Unreadable, ", ")+" with these credentials; checks that need them are marked skipped.")

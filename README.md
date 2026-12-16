@@ -312,6 +312,16 @@ kvista report application-dev/payment-service        # one workload's RCA as Mar
 
 In `--demo` mode the sample cluster has a story for each rule family: a bad `DB_HOST` shipped in the latest rollout (`payment-service`), a halved memory limit (`notification-worker`), an image tag typo (`report-generator`), a renamed Secret key (`checkout-service`), a request no node fits (`spark-driver`), and a Job whose failure no rule explains (`ledger-reconcile-*`), which shows the *unknown* verdict.
 
+## What to fix first
+
+A large cluster can produce hundreds of findings for a handful of real problems. K-Vista groups and ranks them so the few that matter come first:
+
+- **Grouped by root cause.** Health findings that share a cause become one issue: Pending volume claims (and the pods waiting on them) on a StorageClass that does not exist, pods that cannot pull the same image, workloads missing the same Secret or ConfigMap, pods that no node has room for, failed runs of the same dated Job, NotReady nodes. Assessment findings are grouped by check and namespace, so *NET-15* on 40 namespaces or *SEC-07* on 1,000 workloads reads as a few issues, not a wall. *Every finding* still shows them one by one.
+- **Ranked by impact (0 to 100).** Severity, whether the namespace is production, the kind of problem (lost or pending data and NotReady nodes first, then things broken now, then risks, then hygiene), and how many objects share it. A Pending claim in production ranks above a Service with no pods in dev.
+- **Fix first.** The Overview lists the top 10 issues across health and the assessment, each linking to its detail.
+
+**How production is told from non-production.** The namespace decides first: an `env`, `environment`, `app.kubernetes.io/environment` or `stage` label, then words in its name (`prod`, `production`, `prd`, `live` are production; `dev`, `test`, `qa`, `uat`, `stage`, `staging`, `sandbox`, `preprod`, `nonprod` and similar are not). When the namespace says nothing, the cluster's context name is read the same way (`helios-prod-001` is production). Anything still unclear ranks between the two. Label your namespaces with `env: prod` for the most accurate ranking.
+
 ## Assessments and the multi-cluster view
 
 **Networking** and **Security** in the UI (or `kvista assess`) run 37 read-only checks, each finding citing the fields or events it is based on:

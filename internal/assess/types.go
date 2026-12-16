@@ -12,6 +12,8 @@ package assess
 import (
 	"sort"
 	"time"
+
+	"github.com/magnuscloud/k-vista/internal/triage"
 )
 
 // Severity ranks a finding.
@@ -94,6 +96,12 @@ type Finding struct {
 	// Workload is the workload to diagnose for root cause, when the
 	// finding is a symptom of a failing workload.
 	Workload *Resource `json:"workload,omitempty"`
+	// Env is the object's environment: prod, nonprod or "" when it can't
+	// be told (see triage.EnvRule).
+	Env string `json:"env,omitempty"`
+	// Impact ranks the finding from 0 to 100 by severity, environment and
+	// kind of problem; the report is sorted by it.
+	Impact int `json:"impact"`
 }
 
 // CheckResult is the outcome of one check across the cluster.
@@ -134,6 +142,9 @@ type AreaSummary struct {
 	Area   Area   `json:"area"`
 	Title  string `json:"title"`
 	Counts Counts `json:"counts"`
+	// Issues counts groups (one check in one namespace) by their worst
+	// severity: what there is to fix, where Counts is every object.
+	Issues Counts `json:"issues"`
 	Checks int    `json:"checks"`
 	Passed int    `json:"passed"`
 }
@@ -158,7 +169,14 @@ type Report struct {
 	Areas       []AreaSummary `json:"areas"`
 	Checks      []CheckResult `json:"checks"`
 	Findings    []Finding     `json:"findings"`
-	Scanned     Scanned       `json:"scanned"`
+	// Groups are the findings grouped by check and namespace, highest
+	// impact first; the first ten are what to fix first.
+	Groups []Group `json:"groups"`
+	// EnvRule says how production was told from non-production.
+	EnvRule string `json:"envRule"`
+	// Issues counts Groups by their worst severity.
+	Issues  Counts  `json:"issues"`
+	Scanned Scanned `json:"scanned"`
 	// SkippedNamespaces were left out of workload, policy and quota
 	// checks (system namespaces, unless IncludeSystem).
 	SkippedNamespaces []string `json:"skippedNamespaces,omitempty"`
@@ -180,6 +198,9 @@ type Options struct {
 func (r *Report) finish(area Area) {
 	sort.SliceStable(r.Findings, func(i, j int) bool {
 		a, b := r.Findings[i], r.Findings[j]
+		if a.Impact != b.Impact {
+			return a.Impact > b.Impact
+		}
 		if a.Severity != b.Severity {
 			return a.Severity.rank() > b.Severity.rank()
 		}
@@ -188,6 +209,12 @@ func (r *Report) finish(area Area) {
 		}
 		return a.Resource.String() < b.Resource.String()
 	})
+	r.group()
+	r.EnvRule = triage.EnvRule
+	r.Issues = Counts{}
+	for _, g := range r.Groups {
+		r.Issues.add(g.Severity)
+	}
 	failed := map[string]int{}
 	worst := map[string]Severity{}
 	for _, f := range r.Findings {
@@ -227,6 +254,11 @@ func (r *Report) finish(area Area) {
 		for _, f := range r.Findings {
 			if f.Area == a {
 				s.Counts.add(f.Severity)
+			}
+		}
+		for _, g := range r.Groups {
+			if g.Area == a {
+				s.Issues.add(g.Severity)
 			}
 		}
 		for _, c := range r.Checks {

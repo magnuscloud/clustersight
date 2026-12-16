@@ -429,3 +429,25 @@ pre.yaml .ln { display: inline-block; width: 44px; padding-right: 12px; text-ali
 .stopped { max-width: 560px; margin: 14vh auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 28px 30px; }
 .stopped h1 { margin: 0 0 10px; font-size: 22px; }
 .stopped code { display: block; background: var(--bg); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; margin: 8px 0 12px; }
+
+/* Triage: impact, environment, fix-first list, grouped findings. */
+.impact { display: inline-block; min-width: 30px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+.impact-critical { background: var(--critical-bg); color: var(--critical); }
+.impact-warning { background: var(--warning-bg); color: var(--warning); }
+.impact-unknown { background: var(--unknown-bg); color: var(--unknown); }
+.env { display: inline-block; border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.env-prod { border-color: var(--critical); color: var(--critical); font-weight: 600; }
+.fix-first .fix-list { list-style: none; margin: 0; padding: 0 16px 8px; }
+.fix-item { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); }
+.fix-item:first-child { border-top: none; }
+.fix-body { flex: 1; min-width: 0; }
+.fix-title { word-break: break-word; }
+.fix-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--panel); border: none; padding: 4px 10px; cursor: pointer; color: var(--muted); }
+.seg button.active { background: var(--accent); color: #fff; }
+.members { list-style: none; margin: 0; padding: 0; }
+.members > li { padding: 6px 0; border-top: 1px solid var(--border); }
+.members > li:first-child { border-top: none; }
+tr.stale > td, li.stale { opacity: .65; }
+.marked { opacity: .6; }

@@ -139,11 +139,30 @@ func TestDemoNoFalsePositives(t *testing.T) {
 	if len(r.SkippedNamespaces) == 0 || r.SkippedNamespaces[0] != "kube-node-lease" {
 		t.Errorf("skipped = %v", r.SkippedNamespaces)
 	}
-	// Most severe first.
+	// Highest impact first, and the groups cover every finding once.
 	for i := 1; i < len(r.Findings); i++ {
-		if r.Findings[i-1].Severity == assess.Low && r.Findings[i].Severity != assess.Low {
-			t.Fatal("findings are not sorted by severity")
+		if r.Findings[i-1].Impact < r.Findings[i].Impact {
+			t.Fatal("findings are not sorted by impact")
 		}
+	}
+	seen := map[int]bool{}
+	for i, g := range r.Groups {
+		if i > 0 && r.Groups[i-1].Impact < g.Impact {
+			t.Fatal("groups are not sorted by impact")
+		}
+		for _, m := range g.Members {
+			f := r.Findings[m]
+			if seen[m] || f.Check != g.Check || (f.Resource.Namespace != g.Namespace && f.Resource.Kind != "Namespace") {
+				t.Fatalf("group %s has member %d (%s %s)", g.Key, m, f.Check, f.Resource)
+			}
+			seen[m] = true
+		}
+		if g.Count != len(g.Members) {
+			t.Errorf("group %s count %d, members %d", g.Key, g.Count, len(g.Members))
+		}
+	}
+	if len(seen) != len(r.Findings) || r.Issues.Total() != len(r.Groups) || r.EnvRule == "" {
+		t.Errorf("groups cover %d of %d findings; issues %+v for %d groups", len(seen), len(r.Findings), r.Issues, len(r.Groups))
 	}
 }
 

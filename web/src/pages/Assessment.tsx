@@ -1,11 +1,13 @@
 import { Fragment, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { EnvBadge, Impact } from "../components/Triage";
+import { assessDetail } from "../lib/triage";
 import { NamespaceSelect, SearchBox, useNamespace } from "../components/Filters";
 import { Empty, Page } from "../components/Page";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, assessReportURL, DIAGNOSABLE, rcaPath } from "../lib/api";
 import { matches } from "../lib/format";
-import type { AssessArea, AssessFinding, AssessResource, AssessSeverity, CheckResult } from "../lib/types";
+import type { AssessArea, AssessFinding, AssessGroup, AssessReport, AssessResource, AssessSeverity, CheckResult } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { ResourceLink } from "../components/ResourceLink";
 
@@ -34,7 +36,9 @@ export function Assessment({ title, subtitle, areas }: Props) {
   const [q, setQ] = useState("");
   const [sev, setSev] = useState<AssessSeverity | "">("");
   const [tab, setTab] = useState<AssessArea | "">("");
-  const [check, setCheck] = useState("");
+  const [params] = useSearchParams();
+  const [check, setCheck] = useState(params.get("check") ?? "");
+  const [view, setView] = useState<"grouped" | "each">("grouped");
   const [open, setOpen] = useState<string>();
   const { data, error, loading, refreshedAt, reload } = useApi((s) => api.assess(system, s), [system], 120_000);
 
@@ -52,9 +56,17 @@ export function Assessment({ title, subtitle, areas }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, sev, check, ns, q, tab, areas],
   );
+  const inFindings = useMemo(() => new Set(findings), [findings]);
+  const groups = useMemo(
+    () => groupsOf(data).filter((g) => inAreas(g.area) && g.members.some((m) => inFindings.has(data!.findings[m]))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, inFindings, tab, areas],
+  );
+  const allGroups = groupsOf(data).filter((g) => inAreas(g.area));
   const checks = (data?.checks ?? []).filter((c) => inAreas(c.area));
   const all = (data?.findings ?? []).filter((f) => inAreas(f.area));
   const count = (s: AssessSeverity) => all.filter((f) => f.severity === s).length;
+  const issues = (s: AssessSeverity) => allGroups.filter((g) => g.severity === s).length;
   const passed = checks.filter((c) => c.failed === 0 && !c.skipped).length;
   const reportArea = tab || (areas.length === 1 ? areas[0].area : undefined);
 
@@ -106,17 +118,32 @@ export function Assessment({ title, subtitle, areas }: Props) {
       {data && (
         <>
           <div className="stats">
-            <Stat label="High" value={count("High")} tone="tone-critical" detail="fix first" onClick={() => setSev(sev === "High" ? "" : "High")} active={sev === "High"} />
-            <Stat label="Medium" value={count("Medium")} tone="tone-warning" onClick={() => setSev(sev === "Medium" ? "" : "Medium")} active={sev === "Medium"} />
-            <Stat label="Low" value={count("Low")} tone="tone-unknown" detail="hardening" onClick={() => setSev(sev === "Low" ? "" : "Low")} active={sev === "Low"} />
+            <Stat label="High" value={issues("High")} tone="tone-critical" detail={`issues · ${count("High")} findings`} onClick={() => setSev(sev === "High" ? "" : "High")} active={sev === "High"} />
+            <Stat label="Medium" value={issues("Medium")} tone="tone-warning" detail={`issues · ${count("Medium")} findings`} onClick={() => setSev(sev === "Medium" ? "" : "Medium")} active={sev === "Medium"} />
+            <Stat label="Low" value={issues("Low")} tone="tone-unknown" detail={`issues · ${count("Low")} findings, hardening`} onClick={() => setSev(sev === "Low" ? "" : "Low")} active={sev === "Low"} />
             <Stat label="Checks passed" value={`${passed} / ${checks.length}`} tone={passed === checks.length ? "tone-healthy" : ""} />
           </div>
 
           <div className="card">
             <div className="row card-head">
               <h2>
-                Findings {findings.length !== all.length && <span className="muted small">({findings.length} of {all.length} shown)</span>}
+                {view === "grouped" ? "Issues" : "Findings"}{" "}
+                <span className="muted small">
+                  {view === "grouped"
+                    ? `${groups.length} issues, ${findings.length} findings${findings.length !== all.length ? ` (of ${all.length})` : ""}`
+                    : findings.length !== all.length
+                      ? `(${findings.length} of ${all.length} shown)`
+                      : ""}
+                </span>
               </h2>
+              <div className="seg" role="group" aria-label="View">
+                <button type="button" className={view === "grouped" ? "active" : ""} onClick={() => setView("grouped")} title="One row per check and namespace">
+                  By issue
+                </button>
+                <button type="button" className={view === "each" ? "active" : ""} onClick={() => setView("each")}>
+                  Every finding
+                </button>
+              </div>
               {check && (
                 <button type="button" className="btn btn-small" onClick={() => setCheck("")}>
                   Show all checks
@@ -125,6 +152,8 @@ export function Assessment({ title, subtitle, areas }: Props) {
             </div>
             {findings.length === 0 ? (
               <Empty>{all.length === 0 ? "Every check passed." : "No findings match the filters."}</Empty>
+            ) : view === "grouped" ? (
+              <GroupTable data={data} groups={groups} shown={inFindings} envRule={data.envRule} />
             ) : (
               <table>
                 <thead>
@@ -193,6 +222,87 @@ export function Assessment({ title, subtitle, areas }: Props) {
         </>
       )}
     </Page>
+  );
+}
+
+/** The report's groups, or one group per finding from an older engine. */
+function groupsOf(data?: AssessReport): AssessGroup[] {
+  if (!data) return [];
+  if (data.groups) return data.groups;
+  return data.findings.map((f, i) => ({
+    key: `assess|${f.check}|${f.resource.namespace ?? ""}|${i}`,
+    check: f.check,
+    area: f.area,
+    title: f.title,
+    severity: f.severity,
+    namespace: f.resource.namespace,
+    impact: f.impact ?? 0,
+    count: 1,
+    kinds: { [f.resource.kind]: 1 },
+    members: [i],
+  }));
+}
+
+function GroupTable({ data, groups, shown, envRule }: { data: AssessReport; groups: AssessGroup[]; shown: Set<AssessFinding>; envRule?: string }) {
+  const [open, setOpen] = useState<string>();
+  const [openFinding, setOpenFinding] = useState<number>();
+  return (
+    <table className="groups">
+      <thead>
+        <tr>
+          <th>Impact</th>
+          <th>Severity</th>
+          <th>Check</th>
+          <th>Issue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {groups.map((g) => {
+          const isOpen = open === g.key;
+          const members = g.members.filter((m) => shown.has(data.findings[m]));
+          return (
+            <Fragment key={g.key}>
+              <tr className="clickable" onClick={() => setOpen(isOpen ? undefined : g.key)} aria-expanded={isOpen}>
+                <td>
+                  <Impact value={g.impact} />
+                </td>
+                <td>
+                  <SeverityBadge severity={g.severity} /> <EnvBadge env={g.env} title={envRule} />
+                </td>
+                <td className="mono">{g.check}</td>
+                <td>
+                  <strong className="finding-title">{g.title}</strong> <span className="muted small">{isOpen ? "▾" : "▸"}</span>
+                  <div className="muted small">
+                    {assessDetail(g)}
+                    {members.length !== g.count ? ` (${members.length} match the filters)` : ""}
+                  </div>
+                </td>
+              </tr>
+              {isOpen && (
+                <tr className="detail">
+                  <td colSpan={4}>
+                    <ul className="members">
+                      {members.map((m) => {
+                        const f = data.findings[m];
+                        return (
+                          <li key={m}>
+                            <button type="button" className="linkish" onClick={() => setOpenFinding(openFinding === m ? undefined : m)}>
+                              <span className="muted">{f.resource.kind}</span> {resourceText(f.resource)}
+                            </button>
+                            : {f.message}
+                            {openFinding === m && <FindingDetail f={f} />}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 

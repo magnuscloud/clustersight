@@ -10,6 +10,36 @@ export interface Finding {
   reason?: string;
   /** Recent Warning events for the object, newest first. */
   evidence?: string[];
+  namespace?: string;
+  /** prod, nonprod, or absent when it can't be told. */
+  env?: Env;
+  /** In a platform namespace (kube-*, *-system). */
+  system?: boolean;
+  /** An old failure nothing waits on; ranks low, does not set the status. */
+  stale?: boolean;
+  /** 0 to 100: severity, environment, kind of problem and age. */
+  impact?: number;
+  /** Key of the group it belongs to. */
+  group?: string;
+}
+
+export type Env = "prod" | "nonprod" | "";
+
+/** Health findings that share one root cause, or a single finding. */
+export interface FindingGroup {
+  key: string;
+  title: string;
+  severity: Status;
+  impact: number;
+  env?: Env;
+  count: number;
+  /** The members share a root cause (StorageClass, image, Secret...). */
+  shared?: boolean;
+  namespaces?: string[];
+  /** Indexes into ClusterHealth.findings. */
+  members: number[];
+  system?: boolean;
+  stale?: boolean;
 }
 
 export interface NamespaceHealth {
@@ -43,6 +73,10 @@ export interface ClusterHealth {
   volumes?: { total: number; bound: number; pending: number; lost: number };
   warningEvents: number;
   findings: Finding[];
+  /** Findings grouped by root cause, highest impact first. */
+  groups?: FindingGroup[];
+  /** How production was told from non-production. */
+  envRule?: string;
   /** Resources K-Vista had no permission to read; not assessed. */
   unreadable?: string[];
 }
@@ -472,6 +506,24 @@ export interface AssessFinding {
   command?: string;
   /** The workload to diagnose when the finding is a symptom of a failure. */
   workload?: AssessResource;
+  env?: Env;
+  impact?: number;
+}
+
+/** Findings of one check in one namespace: one issue, fixed one way. */
+export interface AssessGroup {
+  key: string;
+  check: string;
+  area: AssessArea;
+  title: string;
+  severity: AssessSeverity;
+  namespace?: string;
+  env?: Env;
+  impact: number;
+  count: number;
+  kinds: Record<string, number>;
+  /** Indexes into AssessReport.findings. */
+  members: number[];
 }
 
 export interface AssessCounts {
@@ -494,6 +546,8 @@ export interface AreaSummary {
   area: AssessArea;
   title: string;
   counts: AssessCounts;
+  /** Groups (one check in one namespace) by worst severity. */
+  issues?: AssessCounts;
   checks: number;
   passed: number;
 }
@@ -505,6 +559,9 @@ export interface AssessReport {
   areas: AreaSummary[];
   checks: CheckResult[];
   findings: AssessFinding[];
+  groups?: AssessGroup[];
+  envRule?: string;
+  issues?: AssessCounts;
   scanned: {
     namespaces: number;
     workloads: number;

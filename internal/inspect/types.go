@@ -42,6 +42,11 @@ type ClusterHealth struct {
 	Volumes       VolumeSummary     `json:"volumes"`
 	WarningEvents int               `json:"warningEvents"`
 	Findings      []Finding         `json:"findings"`
+	// Groups are the findings grouped by shared root cause, highest
+	// impact first; the first ten are what to fix first.
+	Groups []FindingGroup `json:"groups"`
+	// EnvRule says how production was told from non-production.
+	EnvRule string `json:"envRule,omitempty"`
 	// Unreadable lists what K-Vista had no permission to read (RBAC); the
 	// rest of the assessment still ran.
 	Unreadable []string `json:"unreadable,omitempty"`
@@ -78,6 +83,21 @@ type Finding struct {
 	// Evidence is what the finding is based on: the object's recent
 	// Warning events, newest first ("Reason (×count): message").
 	Evidence []string `json:"evidence,omitempty"`
+	// Namespace is the object's namespace ("" for nodes and the cluster).
+	Namespace string `json:"namespace,omitempty"`
+	// Env is prod, nonprod or "" when it can't be told (triage.EnvRule).
+	Env string `json:"env,omitempty"`
+	// System says the object is in a platform namespace (kube-*, *-system).
+	System bool `json:"system,omitempty"`
+	// Stale says the finding is an old failure nothing waits on, such as a
+	// Job that failed more than a week ago; it ranks low and does not set
+	// the cluster's status.
+	Stale bool `json:"stale,omitempty"`
+	// Impact ranks the finding from 0 to 100 by severity, environment,
+	// kind of problem and age; findings are sorted by it.
+	Impact int `json:"impact"`
+	// Group is the key of the FindingGroup the finding belongs to.
+	Group string `json:"group,omitempty"`
 }
 
 type NodeSummary struct {

@@ -31,11 +31,12 @@ type Inspector struct {
 	metrics MetricsFunc       // nil: read the cluster's metrics API
 	charts  *metrics.Service  // nil: no history charts
 	extra   map[string]any
+	meta    *metaCache // namespace labels and StorageClasses, for triage
 }
 
 // New returns an Inspector. contextName and server are informational only.
 func New(cs kubernetes.Interface, contextName, server string) *Inspector {
-	return &Inspector{cs: cs, context: contextName, server: server, now: time.Now}
+	return &Inspector{cs: cs, context: contextName, server: server, now: time.Now, meta: &metaCache{}}
 }
 
 // Nodes lists all nodes with their health classification.

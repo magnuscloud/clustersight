@@ -1,0 +1,181 @@
+import { Fragment, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { findingTarget, rcaPath } from "../lib/api";
+import { ENV_LABEL, healthDetail, type FixItem } from "../lib/triage";
+import type { ClusterHealth, Env, Finding, FindingGroup } from "../lib/types";
+import { Empty } from "./Page";
+import { ResourceLink } from "./ResourceLink";
+import { StatusBadge } from "./StatusBadge";
+
+/** prod / non-prod / unclear, as a small tag. */
+export function EnvBadge({ env, title }: { env?: Env; title?: string }) {
+  const e = env ?? "";
+  const label = e === "prod" ? "prod" : e === "nonprod" ? "non-prod" : "env?";
+  return (
+    <span className={`env env-${e || "unknown"}`} title={title ? `${ENV_LABEL[e]}. ${title}` : ENV_LABEL[e]}>
+      {label}
+    </span>
+  );
+}
+
+/** The 0 to 100 impact score. */
+export function Impact({ value }: { value: number }) {
+  const tone = value >= 70 ? "critical" : value >= 45 ? "warning" : "unknown";
+  return (
+    <span className={`impact impact-${tone}`} title="Impact from 0 to 100: severity, production or not, kind of problem, how many objects share it, and age">
+      {value}
+    </span>
+  );
+}
+
+/** The top issues to fix, across health and the assessment. */
+export function FixFirst({
+  items,
+  envRule,
+  loading,
+  actions,
+  footer,
+}: {
+  items: FixItem[];
+  envRule?: string;
+  loading?: boolean;
+  actions?: (i: FixItem) => ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="card fix-first">
+      <div className="row card-head">
+        <h2>Fix first</h2>
+        <span className="muted small">Top {items.length || 10} by impact, across health and the assessment</span>
+      </div>
+      {items.length === 0 ? (
+        <Empty>{loading ? "Ranking findings…" : "Nothing to fix right now."}</Empty>
+      ) : (
+        <ol className="fix-list">
+          {items.map((i) => (
+            <li key={i.key} className="fix-item">
+              <Impact value={i.impact} />
+              <div className="fix-body">
+                <div className="fix-title">
+                  <StatusBadge status={i.tone} label={i.severity} /> <EnvBadge env={i.env} title={envRule} />{" "}
+                  <Link to={i.link}>{i.title}</Link>
+                </div>
+                <div className="muted small">{i.detail}</div>
+              </div>
+              {actions && <div className="fix-actions">{actions(i)}</div>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {footer}
+    </div>
+  );
+}
+
+function FindingRow({ f }: { f: Finding }) {
+  const i = f.name.indexOf("/");
+  const t = findingTarget(f);
+  return (
+    <>
+      <span className="muted">{f.kind}</span>{" "}
+      {i < 0 ? (
+        <ResourceLink kind={f.kind} name={f.name} />
+      ) : (
+        <ResourceLink kind={f.kind} namespace={f.name.slice(0, i)} name={f.name.slice(i + 1)}>
+          {f.name}
+        </ResourceLink>
+      )}
+      {f.stale && <span className="chip" title="An old failure nothing waits on">stale</span>}
+      <div>{f.message}</div>
+      {f.evidence && f.evidence.length > 0 && (
+        <ul className="evidence">
+          {f.evidence.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      {t && (
+        <Link className="diag-link" to={rcaPath(t)}>
+          Find root cause →
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** Health findings as groups, each expandable to its objects. */
+export function HealthGroups({
+  h,
+  groups,
+  open,
+  onToggle,
+  changed,
+  actions,
+  limit,
+}: {
+  h: ClusterHealth;
+  groups: FindingGroup[];
+  open?: string;
+  onToggle: (key: string) => void;
+  changed?: Set<string>;
+  actions?: (g: FindingGroup) => ReactNode;
+  limit?: number;
+}) {
+  if (groups.length === 0) return <Empty>No problems detected.</Empty>;
+  const shown = limit ? groups.slice(0, limit) : groups;
+  return (
+    <table className="groups">
+      <thead>
+        <tr>
+          <th>Impact</th>
+          <th>Severity</th>
+          <th>Issue</th>
+          {actions && <th />}
+        </tr>
+      </thead>
+      <tbody>
+        {shown.map((g) => {
+          const isOpen = open === g.key || g.count === 1;
+          const first = h.findings[g.members[0]];
+          const hot = g.members.some((m) => changed?.has(`${h.findings[m]?.kind}/${h.findings[m]?.name}`));
+          return (
+            <Fragment key={g.key}>
+              <tr className={`${hot ? "changed" : ""}${g.stale ? " stale" : ""}${g.count > 1 ? " clickable" : ""}`} onClick={g.count > 1 ? () => onToggle(g.key) : undefined}>
+                <td>
+                  <Impact value={g.impact} />
+                </td>
+                <td>
+                  <StatusBadge status={g.severity} /> <EnvBadge env={g.env} />
+                </td>
+                <td>
+                  {g.count === 1 && first ? (
+                    <FindingRow f={first} />
+                  ) : (
+                    <>
+                      <strong>{g.title}</strong> <span className="muted small">{isOpen ? "▾" : "▸"}</span>
+                      <div className="muted small">{healthDetail(g, h)}</div>
+                    </>
+                  )}
+                </td>
+                {actions && <td onClick={(e) => e.stopPropagation()}>{actions(g)}</td>}
+              </tr>
+              {isOpen && g.count > 1 && (
+                <tr className="detail">
+                  <td colSpan={actions ? 4 : 3}>
+                    <ul className="members">
+                      {g.members.map((m) => (
+                        <li key={m}>
+                          <StatusBadge status={h.findings[m].severity} /> <FindingRow f={h.findings[m]} />
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
