@@ -328,6 +328,10 @@ export interface ContextInfo {
   region?: string;
   bastion?: string;
   active: boolean;
+  /** Connected now, or its last background check reached the API server. */
+  authenticated?: boolean;
+  /** Result of the last background connection check, when there is one. */
+  check?: { state: "checking" | "ok" | "failed"; message?: string };
 }
 
 // ---- Root-cause analysis ---------------------------------------------------

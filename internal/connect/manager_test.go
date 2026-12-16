@@ -176,3 +176,40 @@ func TestWarmClustersSwitchInstantly(t *testing.T) {
 		t.Errorf("warm = %v, want a and c", warm)
 	}
 }
+
+// Only contexts that are connected now or whose check reached the API server
+// count as authenticated; the dropdown lists those.
+func TestContextsMarksAuthenticated(t *testing.T) {
+	a := fakeAPIServer(t)
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user-config")
+	writeKubeconfig(t, user, map[string]string{"ok": a.URL, "expired": a.URL, "fresh": a.URL}, "ok")
+	t.Setenv("KUBECONFIG", user)
+
+	paths := onboard.PathsIn(filepath.Join(dir, "kvista"))
+	if err := os.MkdirAll(paths.Home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	m := New(kube.Options{}, paths, nil)
+	defer m.Close()
+	m.setCheck(ClusterCheck{Context: "ok", State: "ok"})
+	m.setCheck(ClusterCheck{Context: "expired", State: "failed", Message: "sign-in expired"})
+
+	list, err := m.Contexts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, c := range list {
+		got[c.Name] = c.Authenticated
+	}
+	if !got["ok"] {
+		t.Error("a context whose check succeeded should be authenticated")
+	}
+	if got["expired"] {
+		t.Error("a context whose check failed should not be authenticated")
+	}
+	if got["fresh"] {
+		t.Error("a context never checked should not be authenticated yet")
+	}
+}

@@ -1,15 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
 import { useApi } from "../lib/useApi";
 
-/** Topbar picker for the kubeconfig context K-Vista is connected to. */
+/**
+ * Topbar picker for the kubeconfig context K-Vista is connected to. It lists
+ * only clusters that are signed in (the one connected now, or one whose
+ * background check reached its API server). Others stay reachable from the
+ * kubeconfig folder page.
+ */
 export function ContextSwitcher({ active }: { active?: string }) {
-  const { data } = useApi((s) => setup.contexts(s), [active], 60_000);
+  const { data, reload } = useApi((s) => setup.contexts(s), [active], 60_000);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
-  const contexts = data?.contexts ?? [];
-  if (contexts.length === 0) return null;
+  const all = data?.contexts ?? [];
+  const contexts = all.filter((c) => c.authenticated || c.name === active);
+  const checking = all.some((c) => c.check?.state === "checking");
+  // While checks run, look again every two seconds so clusters appear as
+  // soon as they sign in.
+  useEffect(() => {
+    if (!checking) return;
+    const id = window.setInterval(reload, 2000);
+    return () => window.clearInterval(id);
+  }, [checking, reload]);
+  if (all.length === 0) return null;
+  if (contexts.length === 0)
+    return (
+      <span className="ctx-switch muted small">
+        {checking ? "Checking clusters…" : "No signed-in clusters. "}
+        {!checking && <Link to="/kubeconfigs">Add or sign in to a cluster</Link>}
+      </span>
+    );
 
   const pick = async (name: string) => {
     setError(undefined);

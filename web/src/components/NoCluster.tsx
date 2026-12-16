@@ -14,22 +14,11 @@ export function NoCluster({ reason, canSetup }: { reason?: string; canSetup?: bo
 
         {canSetup && (
           <>
-            <h2>Connect your Amazon EKS clusters</h2>
-            <p>
-              Sign in with AWS SSO and K-Vista finds the AWS accounts and regions that have EKS clusters, discovers the
-              clusters and their bastion hosts, and configures access for you, including SSM tunnels to private
-              clusters. Read-only, and no keys are stored.
-            </p>
-            <p>
-              <Link to="/setup" className="btn btn-primary">
-                Connect AWS
-              </Link>
-            </p>
-
-            <h2>Or use a folder of kubeconfig files</h2>
+            <h2>Use a folder of kubeconfig files</h2>
             <p>
               Point K-Vista at a folder of kubeconfig files, such as the one Wayfinder writes, and every cluster in it
-              is listed. No sign-in button: each file brings its own sign-in.
+              is listed. No sign-in button: each file brings its own sign-in. The folder page also links to AWS setup
+              for AWS SSO sign-in and EKS discovery.
             </p>
             <p>
               <Link to="/kubeconfigs" className="btn">

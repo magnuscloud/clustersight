@@ -152,8 +152,8 @@ export function Clusters() {
         <div className="card">
           {data.clusters.length === 0 ? (
             <Empty>
-              No kubeconfig contexts found. Connect AWS or add a context to your
-              kubeconfig.
+              No kubeconfig contexts found. Add a context to your kubeconfig, or
+              point K-Vista at a kubeconfig folder.
             </Empty>
           ) : (
             <table>

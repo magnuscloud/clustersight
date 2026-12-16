@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
 import { folderCounts, lockedReason } from "../lib/kubeFolder";
@@ -41,6 +41,19 @@ export function KubeconfigFolder() {
         <>
           <FolderForm st={st} onSaved={setSaved} />
           {st.folder && <FolderFiles st={st} />}
+          <div className="card step">
+            <h2>AWS sign-in and EKS discovery</h2>
+            <p className="muted small">
+              To sign in with AWS SSO, find EKS clusters in your accounts and set up access, including an SSM bastion
+              tunnel for a private cluster, use the AWS setup page. A bastion is optional and set per cluster: clusters
+              with a public endpoint need none.
+            </p>
+            <p>
+              <Link to="/setup" className="btn">
+                Open AWS setup
+              </Link>
+            </p>
+          </div>
           <div className="card step">
             <h2>How it works</h2>
             <ul className="muted small">

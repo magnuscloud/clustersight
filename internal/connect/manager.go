@@ -162,6 +162,11 @@ type ContextInfo struct {
 	Bastion string `json:"bastion,omitempty"`
 	Active  bool   `json:"active"` // the context K-Vista is connected to now
 	Warm    bool   `json:"warm"`   // connected in the background; switching is instant
+	// Authenticated is true when K-Vista is connected to this context now, or
+	// its last background check reached the API server. The cluster dropdown
+	// lists only these.
+	Authenticated bool          `json:"authenticated"`
+	Check         *ClusterCheck `json:"check,omitempty"`
 }
 
 // Contexts lists every context K-Vista can switch to.
@@ -181,9 +186,15 @@ func (m *Manager) Contexts() ([]ContextInfo, error) {
 		warm[n] = true
 	}
 	m.mu.RUnlock()
+	checks := m.Checks()
 	out := make([]ContextInfo, 0, len(list))
 	for _, c := range list {
 		ci := ContextInfo{Context: c, Source: "kubeconfig", Active: c.Name == active, Warm: warm[c.Name]}
+		if ck, ok := checks[c.Name]; ok {
+			ck := ck
+			ci.Check = &ck
+		}
+		ci.Authenticated = ci.Active || (ci.Check != nil && ci.Check.State == "ok")
 		if c.File != "" {
 			ci.Source = "folder"
 		}

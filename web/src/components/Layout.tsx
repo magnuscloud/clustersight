@@ -198,12 +198,6 @@ export function Layout() {
     manage.items = [
       ...manage.items,
       {
-        to: "/setup",
-        label: "Connect AWS",
-        group: "Manage",
-        prefetch: () => {},
-      },
-      {
         to: "/kubeconfigs",
         label: "Kubeconfig folder",
         group: "Manage",

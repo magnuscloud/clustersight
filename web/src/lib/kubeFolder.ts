@@ -34,6 +34,6 @@ export function lockedReason(st: KubeconfigFolderStatus): string {
 export function originLabel(c: { source: string; file?: string }): string {
   if (c.source === "folder" && c.file)
     return `From ${c.file} in your kubeconfig folder`;
-  if (c.source === "aws") return "Set up by Connect AWS";
+  if (c.source === "aws") return "Set up through AWS sign-in";
   return "From your kubeconfig";
 }

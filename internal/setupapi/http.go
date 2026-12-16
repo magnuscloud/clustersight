@@ -207,6 +207,18 @@ func (s *Service) Handler() http.Handler {
 			reply(w, nil, err)
 			return
 		}
+		// Check, in the background, the contexts that have no result yet, and
+		// failed ones older than a minute, so the dropdown can list the ones
+		// that sign in. Checks are read-only.
+		var due []string
+		for _, c := range list {
+			if c.Check == nil || (c.Check.State == "failed" && time.Since(c.Check.CheckedAt) > time.Minute) {
+				if !c.Active {
+					due = append(due, c.Name)
+				}
+			}
+		}
+		s.Conn.CheckClusters(due)
 		reply(w, map[string]any{"contexts": list, "active": s.Conn.ContextName()}, nil)
 	})
 	mux.HandleFunc("POST "+Prefix+"connect", func(w http.ResponseWriter, r *http.Request) {
