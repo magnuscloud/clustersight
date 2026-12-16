@@ -39,6 +39,18 @@ export function folderInUse(st?: KubeconfigFolderStatus): string {
   return st.folder;
 }
 
+/**
+ * Pages that work with no cluster connected: they set clusters up or pick
+ * one, so they must open even when every sign-in has lapsed, rather than
+ * the "No cluster connected" card.
+ */
+export const NO_CLUSTER_PAGES = ["/setup", "/kubeconfigs", "/clusters"];
+
+/** Whether the page at pathname opens with no cluster connected. */
+export function worksWithoutCluster(pathname: string): boolean {
+  return NO_CLUSTER_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
 /** Where a cluster came from, for a row's second line. */
 export function originLabel(c: { source: string; file?: string }): string {
   if (c.source === "folder" && c.file)

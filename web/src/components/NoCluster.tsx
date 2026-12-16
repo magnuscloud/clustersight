@@ -17,13 +17,16 @@ export function NoCluster({ reason, canSetup }: { reason?: string; canSetup?: bo
           <>
             <h2>Use a folder of kubeconfig files</h2>
             <p>
-              Point K-Vista at a folder of kubeconfig files, such as the one Wayfinder writes, and every cluster in it
-              is listed. No sign-in button: each file brings its own sign-in. The folder page also links to AWS setup
-              for AWS SSO sign-in and EKS discovery.
+              Point K-Vista at a folder of kubeconfig files, such as the one Wayfinder writes, and K-Vista lists only
+              the clusters in it. No sign-in button: each file brings its own sign-in. The folder page also links to
+              AWS setup for AWS SSO sign-in and EKS discovery.
             </p>
             <p>
               <Link to="/kubeconfigs" className="btn">
                 Choose a kubeconfig folder
+              </Link>{" "}
+              <Link to="/clusters" className="btn">
+                Pick another cluster
               </Link>
             </p>
           </>

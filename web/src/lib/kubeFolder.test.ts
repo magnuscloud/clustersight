@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { folderCounts, folderInUse, lockedReason, originLabel } from "./kubeFolder";
+import {
+  folderCounts,
+  folderInUse,
+  lockedReason,
+  originLabel,
+  worksWithoutCluster,
+} from "./kubeFolder";
 import type { KubeconfigFolderStatus } from "./types";
 
 const st = (over: Partial<KubeconfigFolderStatus> = {}): KubeconfigFolderStatus => ({
@@ -36,6 +42,15 @@ describe("kubeconfig folder helpers", () => {
     expect(folderInUse(st({ folder: "", source: "" }))).toBe("");
     expect(folderInUse(st({ overridden: "/home/me/other-config" }))).toBe("");
     expect(folderInUse(undefined)).toBe("");
+  });
+
+  it("opens the setup pages with no cluster connected", () => {
+    expect(worksWithoutCluster("/kubeconfigs")).toBe(true);
+    expect(worksWithoutCluster("/setup")).toBe(true);
+    expect(worksWithoutCluster("/clusters")).toBe(true);
+    expect(worksWithoutCluster("/")).toBe(false);
+    expect(worksWithoutCluster("/pods")).toBe(false);
+    expect(worksWithoutCluster("/setupx")).toBe(false);
   });
 
   it("names where a cluster came from", () => {

@@ -4,6 +4,7 @@ import { api, getCachedAt, prefetchViews, subscribeCached } from "../lib/api";
 import { LiveProvider, useLive } from "../lib/live";
 import { useApi } from "../lib/useApi";
 import { versionLabel } from "../lib/app";
+import { worksWithoutCluster } from "../lib/kubeFolder";
 import { AppControls } from "./AppControls";
 import { ContextSwitcher } from "./ContextSwitcher";
 import { NoCluster } from "./NoCluster";
@@ -149,7 +150,8 @@ export function Layout() {
   const liveEnabled = !!info.data?.connected && !!info.data?.live;
   const { search, pathname } = useLocation();
   const canSetup = !!info.data?.setup;
-  const onSetup = pathname.startsWith("/setup");
+  // Setting up or picking a cluster works with none connected.
+  const onSetup = worksWithoutCluster(pathname);
   // Keep the namespace filter when moving between views.
   const ns = new URLSearchParams(search).get("ns");
   const suffix = ns ? `?ns=${encodeURIComponent(ns)}` : "";
