@@ -172,3 +172,46 @@ export function validUntil(c: FolderCluster | undefined, now: Date = new Date())
 export function folderChecking(st?: KubeconfigFolderStatus): boolean {
   return Object.values(st?.clusters ?? {}).some((c) => c.check?.state === "checking");
 }
+
+/**
+ * Whether choosing Open on a folder cluster should first ask Wayfinder to
+ * open its tunnel: the cluster's server is on this machine (behind an SSM
+ * tunnel) and its last check found nothing listening there.
+ */
+export function needsTunnel(c?: FolderCluster): boolean {
+  if (!c?.local || c.active || c.tunnel?.state === "ready") return false;
+  return c.check?.state === "failed" && c.check.reason === "tunnel_closed";
+}
+
+/**
+ * The sign-in column while K-Vista's request to Wayfinder for this cluster's
+ * tunnel is under way or has failed, or undefined to show the sign-in.
+ */
+export function tunnelStatus(c?: FolderCluster): SigninStatus | undefined {
+  const j = c?.tunnel;
+  if (!j || c?.active) return undefined;
+  if (j.state === "opening")
+    return {
+      label: "Opening tunnel…",
+      tone: "unknown",
+      detail: "A Wayfinder window is opening this cluster's tunnel. Keep that window open: closing it closes the tunnel.",
+    };
+  if (j.state === "failed" && c?.check?.state !== "ok")
+    return { label: "Tunnel did not open", tone: "critical", detail: j.message };
+  return undefined;
+}
+
+/** Longest reason Wayfinder keeps (it cuts longer ones). */
+export const REASON_MAX = 200;
+
+/** A reason as Wayfinder would record it: one line, at most 200 characters. */
+export function cleanReason(s: string): string {
+  return Array.from(s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
+    .slice(0, REASON_MAX)
+    .join("");
+}
+
+/** Whether any folder cluster's server is on this machine, behind a tunnel. */
+export function hasLocalClusters(st?: KubeconfigFolderStatus): boolean {
+  return Object.values(st?.clusters ?? {}).some((c) => c.local);
+}

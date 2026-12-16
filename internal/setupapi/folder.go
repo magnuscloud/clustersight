@@ -11,6 +11,7 @@ import (
 	"github.com/magnuscloud/k-vista/internal/connect"
 	"github.com/magnuscloud/k-vista/internal/kube"
 	"github.com/magnuscloud/k-vista/internal/signin"
+	"github.com/magnuscloud/k-vista/internal/wayfinder"
 )
 
 // FolderStatus is the kubeconfig folder setting and what K-Vista found in it.
@@ -42,6 +43,13 @@ type FolderCluster struct {
 	// Signin is how the cluster signs in, read from its kubeconfig user and,
 	// for AWS SSO, the AWS CLI's SSO cache. No token is ever included.
 	Signin signin.Info `json:"signin"`
+	// Local is true when the cluster's API server is on this machine, as
+	// behind Wayfinder's SSM tunnel: it answers only while that tunnel is
+	// open.
+	Local bool `json:"local,omitempty"`
+	// Tunnel is K-Vista's last request to Wayfinder to open this cluster's
+	// tunnel, if any.
+	Tunnel *wayfinder.Job `json:"tunnel,omitempty"`
 }
 
 // KubeconfigFolder reports the folder in use and the files in it.
@@ -73,8 +81,16 @@ func (s *Service) KubeconfigFolder() *FolderStatus {
 	checks := s.Conn.Checks()
 	active := s.Conn.ContextName()
 	out.Clusters = make(map[string]FolderCluster, len(f.Config.Contexts))
+	jobs := s.tunnels().Jobs()
 	for name, c := range f.Config.Contexts {
 		fc := FolderCluster{Signin: signin.Describe(f.Config.AuthInfos[c.AuthInfo], env)}
+		if cl := f.Config.Clusters[c.Cluster]; cl != nil {
+			fc.Local = kube.IsLoopback(cl.Server)
+		}
+		if j, ok := jobs[name]; ok {
+			j := j
+			fc.Tunnel = &j
+		}
 		if out.Overridden == "" {
 			// The checks and connection are about the folder's clusters
 			// only while the folder is in use.

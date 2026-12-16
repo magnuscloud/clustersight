@@ -1,17 +1,21 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { prefetchViews, setup } from "../lib/api";
+import { ApiError, prefetchViews, setup } from "../lib/api";
 import { clusterSwitched } from "../lib/cluster";
 import {
   folderChecking,
   folderCounts,
   folderInUse,
+  hasLocalClusters,
   lockedReason,
+  needsTunnel,
+  REASON_MAX,
   type SigninTone,
   signinStatus,
+  tunnelStatus,
   validUntil,
 } from "../lib/kubeFolder";
-import type { KubeconfigFolderStatus } from "../lib/types";
+import type { KubeconfigFolderStatus, TunnelJob } from "../lib/types";
 import { useApi } from "../lib/useApi";
 
 /**
@@ -59,7 +63,8 @@ export function KubeconfigFolder() {
       {st && (
         <>
           <FolderForm st={st} onSaved={setSaved} />
-          {st.folder && <FolderFiles st={st} />}
+          {st.folder && <FolderFiles st={st} onChanged={reload} />}
+          {st.folder && hasLocalClusters(st) && <WayfinderCard />}
           <div className="card step">
             <h2>AWS sign-in and EKS discovery</h2>
             <p className="muted small">
@@ -98,9 +103,13 @@ export function KubeconfigFolder() {
               </li>
               <li>
                 Private clusters that Wayfinder reaches through an SSM tunnel
-                answer only while their tunnel is open in Wayfinder (
+                answer only while their tunnel is open. When you choose Open on
+                one whose tunnel is closed, K-Vista asks Wayfinder to open that
+                one cluster's tunnel (
                 <code>node wayfinder.cjs kube &lt;account&gt; &lt;cluster&gt;</code>
-                ).
+                ) in a window of its own, waits for it, then connects. Keep
+                that window open: closing it closes the tunnel. Production
+                accounts ask for a reason first, which Wayfinder records.
               </li>
               <li>
                 While a folder is set, only its clusters are listed and
@@ -226,25 +235,102 @@ function FolderForm({
   );
 }
 
-function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
+/** A tunnel K-Vista asked Wayfinder to open, being watched. */
+interface Waiting {
+  context: string;
+  job: TunnelJob;
+}
+
+function FolderFiles({ st, onChanged }: { st: KubeconfigFolderStatus; onChanged: () => void }) {
   const nav = useNavigate();
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
+  // A local cluster whose plain connect failed: offer to open its tunnel.
+  const [offer, setOffer] = useState<string>();
+  // A production cluster waiting for its reason.
+  const [ask, setAsk] = useState<{ context: string; message: string }>();
+  const [waiting, setWaiting] = useState<Waiting>();
   const n = folderCounts(st);
-  const open = async (context: string) => {
+
+  const connect = useCallback(
+    async (context: string) => {
+      setError(undefined);
+      setOffer(undefined);
+      setBusy(context);
+      try {
+        await setup.connect(context);
+        clusterSwitched();
+        prefetchViews();
+        nav("/");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        if (st.clusters?.[context]?.local) setOffer(context);
+      } finally {
+        setBusy(undefined);
+      }
+    },
+    [nav, st.clusters],
+  );
+
+  const openTunnel = async (context: string, reason = "") => {
     setError(undefined);
+    setOffer(undefined);
     setBusy(context);
     try {
-      await setup.connect(context);
-      clusterSwitched();
-      prefetchViews();
-      nav("/");
+      const job = await setup.openTunnel(context, reason);
+      setAsk(undefined);
+      setWaiting({ context, job });
+      onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof ApiError && e.status === 409) setAsk({ context, message: e.message });
+      else setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(undefined);
     }
   };
+
+  const open = (context: string) => {
+    if (needsTunnel(st.clusters?.[context])) void openTunnel(context);
+    else void connect(context);
+  };
+
+  // Watch the tunnel until Wayfinder has it open, then connect.
+  const watching = waiting?.context;
+  useEffect(() => {
+    if (!watching) return;
+    let stop = false;
+    const id = window.setInterval(() => {
+      setup.tunnelJob(watching).then(
+        (job) => {
+          if (stop) return;
+          if (job.state === "opening") {
+            setWaiting({ context: watching, job });
+            return;
+          }
+          setWaiting(undefined);
+          onChanged();
+          if (job.state === "ready") void connect(watching);
+          else setError(job.message ?? "The tunnel did not open.");
+        },
+        (e: unknown) => {
+          if (stop) return;
+          setWaiting(undefined);
+          setError(e instanceof Error ? e.message : String(e));
+        },
+      );
+    }, 1500);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [watching, connect, onChanged]);
+
+  const label = (c: string) => {
+    if (busy === c) return "Connecting…";
+    if (waiting?.context === c) return "Waiting for tunnel…";
+    return needsTunnel(st.clusters?.[c]) ? "Open tunnel" : "Open";
+  };
+
   return (
     <div className="card step">
       <h2>Clusters in this folder</h2>
@@ -294,10 +380,15 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
                       <button
                         type="button"
                         className="btn btn-small"
-                        disabled={!!busy}
-                        onClick={() => void open(c)}
+                        disabled={!!busy || !!waiting || !!st.overridden}
+                        title={
+                          needsTunnel(st.clusters?.[c])
+                            ? "Asks Wayfinder to open this cluster's tunnel, then connects"
+                            : undefined
+                        }
+                        onClick={() => open(c)}
                       >
-                        {busy === c ? "Connecting…" : "Open"}
+                        {label(c)}
                       </button>
                     </td>
                   </tr>
@@ -317,9 +408,153 @@ function FolderFiles({ st }: { st: KubeconfigFolderStatus }) {
           over a cell for more.
         </p>
       )}
+      {waiting && (
+        <div className="alert alert-info" role="status">
+          <strong>Opening the tunnel for {waiting.context} in Wayfinder.</strong> A Wayfinder window opened on this
+          machine. If it asks you to sign in to AWS, finish that there. Keep the window open while you use the
+          cluster: closing it closes the tunnel. K-Vista connects as soon as the tunnel answers.
+        </div>
+      )}
+      {ask && (
+        <ReasonForm
+          context={ask.context}
+          message={ask.message}
+          busy={busy === ask.context}
+          onSubmit={(r) => void openTunnel(ask.context, r)}
+          onCancel={() => setAsk(undefined)}
+        />
+      )}
       {error && (
         <div className="alert" role="alert">
           <strong>Could not connect.</strong> {error}
+          {offer && (
+            <p>
+              <button type="button" className="btn btn-small" disabled={!!busy} onClick={() => void openTunnel(offer)}>
+                Open its tunnel in Wayfinder
+              </button>
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Asks for the reason Wayfinder needs before it connects to a production
+ * account. K-Vista passes it to Wayfinder as typed; it never makes one up.
+ */
+function ReasonForm({
+  context,
+  message,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  context: string;
+  message: string;
+  busy: boolean;
+  onSubmit: (reason: string) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (reason.trim()) onSubmit(reason.trim());
+  };
+  return (
+    <div className="card step">
+      <h2>Reason for connecting to {context}</h2>
+      <p className="muted small">
+        {message}. Wayfinder records the reason with the connection and passes it to AWS. K-Vista sends it only to
+        Wayfinder.
+      </p>
+      <form onSubmit={submit}>
+        <div className="form-row">
+          <label className="field grow">
+            <span>Reason or ticket</span>
+            <input
+              value={reason}
+              maxLength={REASON_MAX}
+              disabled={busy}
+              autoFocus
+              autoComplete="off"
+              placeholder="CHG-1234 checking failing pods"
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="btn btn-primary" disabled={busy || !reason.trim()}>
+            {busy ? "Asking Wayfinder…" : "Open tunnel"}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/**
+ * How K-Vista runs Wayfinder to open tunnels. It finds a running Wayfinder
+ * UI by itself; the path field is for when it cannot.
+ */
+function WayfinderCard() {
+  const status = useApi((s) => setup.wayfinder(s), []);
+  const [path, setPath] = useState("");
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string>();
+  const w = status.data;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(undefined);
+    setWorking(true);
+    try {
+      await setup.setWayfinderProgram(path);
+      status.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setWorking(false);
+    }
+  };
+  const SOURCE = { saved: "saved here", env: "from KVISTA_WAYFINDER", running: "found from the running Wayfinder UI" };
+  return (
+    <div className="card step">
+      <h2>Wayfinder</h2>
+      <p className="muted small">
+        To open a closed tunnel, K-Vista runs Wayfinder's own <code>kube</code> command for the cluster you open, in a
+        window of its own. It opens that one cluster only.
+      </p>
+      {w?.program ? (
+        <p className="small">
+          Using <code>{w.program.script}</code> ({SOURCE[w.program.source]}), with Wayfinder's files in{" "}
+          <code>{w.program.home}</code>.
+        </p>
+      ) : (
+        w?.error && <p className="small tone-text-warn">{w.error}</p>
+      )}
+      <form onSubmit={save}>
+        <div className="form-row">
+          <label className="field grow">
+            <span>Path of wayfinder.cjs (only if K-Vista cannot find it)</span>
+            <input
+              value={path}
+              disabled={working}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={w?.saved ?? "C:\\Users\\you\\wayfinder\\wayfinder.cjs"}
+              onChange={(e) => setPath(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="btn" disabled={working || !path.trim()}>
+            {working ? "Checking…" : "Save"}
+          </button>
+        </div>
+      </form>
+      {error && (
+        <div className="alert" role="alert">
+          {error}
         </div>
       )}
     </div>
@@ -340,7 +575,7 @@ function SigninCells({ st, name }: { st: KubeconfigFolderStatus; name: string })
   const until = validUntil(c, now);
   const status = st.overridden
     ? { label: "Not used this run", tone: "unknown" as const, detail: undefined }
-    : signinStatus(c, now);
+    : (tunnelStatus(c) ?? signinStatus(c, now));
   return (
     <>
       <td>

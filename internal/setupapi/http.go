@@ -205,6 +205,50 @@ func (s *Service) Handler() http.Handler {
 		st, err := s.SetKubeconfigFolder(in.Folder)
 		reply(w, st, err)
 	})
+	// Wayfinder: open a folder cluster's tunnel through Wayfinder's own kube
+	// command, for the one cluster picked.
+	mux.HandleFunc("GET "+Prefix+"wayfinder", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.Wayfinder(), nil)
+	})
+	mux.HandleFunc("POST "+Prefix+"wayfinder/program", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Script string `json:"script"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		st, err := s.SetWayfinderProgram(in.Script)
+		reply(w, st, err)
+	})
+	mux.HandleFunc("POST "+Prefix+"wayfinder/tunnel", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Context string `json:"context"`
+			Reason  string `json:"reason"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Context == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "context is required"})
+			return
+		}
+		j, err := s.OpenTunnel(r.Context(), in.Context, in.Reason)
+		var nr *ErrNeedsReason
+		if errors.As(err, &nr) {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "needsReason": true, "account": nr.Account})
+			return
+		}
+		reply(w, j, err)
+	})
+	mux.HandleFunc("GET "+Prefix+"wayfinder/tunnel", func(w http.ResponseWriter, r *http.Request) {
+		name := r.URL.Query().Get("context")
+		j := s.tunnels().Job(name)
+		if j == nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no tunnel was asked for " + name})
+			return
+		}
+		reply(w, j, nil)
+	})
 	mux.HandleFunc("GET "+Prefix+"contexts", func(w http.ResponseWriter, _ *http.Request) {
 		list, err := s.Conn.Contexts()
 		if err != nil {

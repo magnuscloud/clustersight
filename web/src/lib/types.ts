@@ -1097,4 +1097,46 @@ export interface FolderCluster {
   active?: boolean;
   check?: ClusterCheck;
   signin: SigninInfo;
+  /**
+   * Its API server is on this machine, as behind Wayfinder's SSM tunnel: it
+   * answers only while that tunnel is open.
+   */
+  local?: boolean;
+  /** K-Vista's last request to Wayfinder to open this cluster's tunnel. */
+  tunnel?: TunnelJob;
+}
+
+/** A cluster in Wayfinder's client files. */
+export interface WayfinderTarget {
+  client: string;
+  account: string;
+  resource: string;
+  type: string;
+  /** Wayfinder needs a reason for every connection to it. */
+  prod: boolean;
+  env?: string;
+}
+
+/** A request to Wayfinder to open one cluster's tunnel. */
+export interface TunnelJob {
+  context: string;
+  state: "opening" | "ready" | "failed";
+  message?: string;
+  target: WayfinderTarget;
+  started: string;
+  port?: number;
+}
+
+/** How K-Vista runs Wayfinder on this machine. */
+export interface WayfinderStatus {
+  program?: {
+    node: string;
+    script: string;
+    home: string;
+    /** saved (on the folder page), env ($KVISTA_WAYFINDER) or running. */
+    source: "saved" | "env" | "running";
+  };
+  error?: string;
+  /** The wayfinder.cjs path saved on the folder page. */
+  saved?: string;
 }

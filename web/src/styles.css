@@ -57,6 +57,7 @@ a:hover { text-decoration: underline; }
 .check { display: flex; gap: 6px; align-items: center; padding-bottom: 7px; }
 
 .alert { margin: 16px 0; padding: 12px 14px; border-radius: 8px; background: var(--critical-bg); color: var(--critical); }
+.alert-info { background: var(--unknown-bg); color: var(--text); }
 .empty { padding: 28px; text-align: center; color: var(--muted); }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 18px 0; }

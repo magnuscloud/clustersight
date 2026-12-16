@@ -33,6 +33,8 @@ import type {
   Selection,
   SetupStatus,
   SSOConfig,
+  TunnelJob,
+  WayfinderStatus,
 } from "./types";
 import type {
   MetricChart,
@@ -539,6 +541,24 @@ export const setup = {
     get<KubeconfigFolderStatus>("/setup/kubeconfig-folder", {}, signal),
   setKubeconfigFolder: (folder: string) =>
     post<KubeconfigFolderStatus>("/setup/kubeconfig-folder", { folder }),
+  /** How K-Vista runs Wayfinder here (it looks each time it is asked). */
+  wayfinder: (signal?: AbortSignal) =>
+    get<WayfinderStatus>("/setup/wayfinder", {}, signal),
+  setWayfinderProgram: (script: string) =>
+    post<WayfinderStatus>("/setup/wayfinder/program", { script }),
+  /**
+   * Asks Wayfinder to open one folder cluster's tunnel in a window of its
+   * own. Fails with status 409 when the cluster is in a production account
+   * and no reason was given.
+   */
+  openTunnel: (context: string, reason = "") =>
+    post<TunnelJob>("/setup/wayfinder/tunnel", { context, reason }),
+  /** The tunnel request's progress, read fresh each time (not shared). */
+  tunnelJob: (context: string) =>
+    fetch(urlFor("/setup/wayfinder/tunnel", { context }), {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    }).then((r) => parse<TunnelJob>(r)),
 };
 
 /**

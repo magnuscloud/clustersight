@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanReason,
   folderChecking,
   folderCounts,
   folderInUse,
+  hasLocalClusters,
   lockedReason,
+  needsTunnel,
   originLabel,
   shortTime,
   signinStatus,
+  tunnelStatus,
   validUntil,
   worksWithoutCluster,
 } from "./kubeFolder";
@@ -132,5 +136,52 @@ describe("folder cluster sign-in", () => {
     expect(folderChecking(undefined)).toBe(false);
     expect(folderChecking(st({ clusters: { a: { signin: { method: "token" }, check: { context: "a", state: "ok" } } } }))).toBe(false);
     expect(folderChecking(st({ clusters: { a: { signin: { method: "token" }, check: { context: "a", state: "checking" } } } }))).toBe(true);
+  });
+});
+
+describe("opening a Wayfinder tunnel", () => {
+  const base: FolderCluster = {
+    local: true,
+    signin: { method: "aws-sso" },
+    check: { context: "acme--dev-eks", state: "failed", reason: "tunnel_closed", message: "connection refused" },
+  } as FolderCluster;
+  const job = (state: "opening" | "ready" | "failed", message?: string) => ({
+    context: "acme--dev-eks",
+    state,
+    message,
+    target: { client: "acme", account: "dev", resource: "eks", type: "eks", prod: false },
+    started: "2026-12-16T16:00:00Z",
+  });
+
+  it("opens the tunnel only for a local cluster whose tunnel is closed", () => {
+    expect(needsTunnel(base)).toBe(true);
+    expect(needsTunnel(undefined)).toBe(false);
+    expect(needsTunnel({ ...base, local: false })).toBe(false);
+    expect(needsTunnel({ ...base, active: true })).toBe(false);
+    expect(needsTunnel({ ...base, check: { ...base.check!, reason: "signin_expired" } })).toBe(false);
+    expect(needsTunnel({ ...base, check: { ...base.check!, state: "ok", reason: undefined } })).toBe(false);
+    expect(needsTunnel({ ...base, tunnel: job("ready") })).toBe(false);
+    expect(needsTunnel({ ...base, tunnel: job("failed") })).toBe(true);
+  });
+
+  it("shows the tunnel request in the sign-in column", () => {
+    expect(tunnelStatus(base)).toBeUndefined();
+    expect(tunnelStatus({ ...base, tunnel: job("opening") })?.label).toBe("Opening tunnel…");
+    const failed = tunnelStatus({ ...base, tunnel: job("failed", "The Wayfinder window closed") });
+    expect(failed?.label).toBe("Tunnel did not open");
+    expect(failed?.detail).toBe("The Wayfinder window closed");
+    expect(tunnelStatus({ ...base, tunnel: job("ready") })).toBeUndefined();
+    expect(tunnelStatus({ ...base, active: true, tunnel: job("opening") })).toBeUndefined();
+  });
+
+  it("knows when any folder cluster is behind a tunnel", () => {
+    expect(hasLocalClusters(undefined)).toBe(false);
+    expect(hasLocalClusters(st({ clusters: { a: { ...base, local: false } } }))).toBe(false);
+    expect(hasLocalClusters(st({ clusters: { a: { ...base, local: false }, b: base } }))).toBe(true);
+  });
+
+  it("cleans a reason as Wayfinder would", () => {
+    expect(cleanReason("  CHG-42\n fixing\tpods  ")).toBe("CHG-42 fixing pods");
+    expect(cleanReason("x".repeat(250))).toHaveLength(200);
   });
 });

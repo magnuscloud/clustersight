@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"github.com/magnuscloud/k-vista/internal/signin"
+	"github.com/magnuscloud/k-vista/internal/wayfinder"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -36,6 +37,12 @@ type Service struct {
 	// SigninEnv is where AWS config and SSO cache files are read for the
 	// kubeconfig folder page; nil means this machine's home folder.
 	SigninEnv *signin.Env
+	// Tunnels asks Wayfinder to open a folder cluster's tunnel; nil means
+	// the real one. WayfinderEnv is what it reads of this machine (nil:
+	// the real machine).
+	Tunnels      *wayfinder.Opener
+	WayfinderEnv *wayfinder.Env
+	tunnelMu     sync.Mutex
 
 	mu        sync.Mutex // guards state file writes and the jobs below
 	login     loginJob
