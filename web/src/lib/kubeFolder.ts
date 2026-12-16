@@ -72,6 +72,9 @@ export interface SigninStatus {
 const FAILED: Record<string, { label: string; tone: SigninTone }> = {
   signin_expired: { label: "Sign-in expired", tone: "critical" },
   tunnel_closed: { label: "Tunnel closed", tone: "warning" },
+  // Its local port answers with another cluster's certificate: another
+  // cluster's tunnel holds the port, and this one's is closed.
+  port_shared: { label: "Port shared, tunnel closed", tone: "warning" },
   unreachable: { label: "Unreachable", tone: "critical" },
   denied: { label: "No access", tone: "critical" },
   no_tool: { label: "Sign-in tool missing", tone: "critical" },
@@ -176,12 +179,20 @@ export function folderChecking(st?: KubeconfigFolderStatus): boolean {
 /**
  * Whether choosing Open on a folder cluster should first ask Wayfinder to
  * open its tunnel: the cluster's server is on this machine (behind an SSM
- * tunnel) and its last check found nothing listening there.
+ * tunnel) and its last check could not reach this cluster there.
  */
 export function needsTunnel(c?: FolderCluster): boolean {
   if (!c?.local || c.active || c.tunnel?.state === "ready") return false;
-  return c.check?.state === "failed" && c.check.reason === "tunnel_closed";
+  return c.check?.state === "failed" && TUNNEL_REASONS.has(c.check.reason ?? "error");
 }
+
+/**
+ * Failures of a cluster behind a local tunnel that opening its tunnel
+ * mends: nothing answers on its port, another cluster's tunnel holds the
+ * port (Wayfinder starts every tunnel on 16443 when it is free, and the
+ * port stays in the file after the tunnel closes), or no answer at all.
+ */
+const TUNNEL_REASONS = new Set(["tunnel_closed", "port_shared", "unreachable", "error"]);
 
 /**
  * The sign-in column while K-Vista's request to Wayfinder for this cluster's

@@ -66,9 +66,9 @@ func TestOpenTunnelThroughWayfinder(t *testing.T) {
 	var mu sync.Mutex
 	var launched [][]string
 	s.Tunnels = &wayfinder.Opener{
-		Run:      func(context.Context, string, []string) (string, error) { return wfList, nil },
-		PortOpen: func(int) bool { return false },
-		Poll:     10 * time.Millisecond, Timeout: time.Minute,
+		Run:   func(context.Context, string, []string) (string, error) { return wfList, nil },
+		Reach: func(string) (int, bool) { return 0, false },
+		Poll:  10 * time.Millisecond, Timeout: time.Minute,
 		Launch: func(node string, args []string) (wayfinder.Proc, error) {
 			mu.Lock()
 			launched = append(launched, args)

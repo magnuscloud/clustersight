@@ -124,6 +124,10 @@ func explainConnect(err error) string {
 // failureReason sorts a failed connection to a cluster whose API server is
 // server, from the error itself (not the explained message):
 //
+//   - port_shared: the server is on this machine and something answers
+//     there, but with another cluster's certificate: the local port belongs
+//     to another cluster's tunnel (Wayfinder reuses port 16443), so this
+//     cluster's own tunnel is closed;
 //   - tunnel_closed: the server is on this machine (a local tunnel, such as
 //     Wayfinder's SSM tunnel) and nothing answers there;
 //   - no_tool: the sign-in command (aws, az, kubelogin…) is not installed;
@@ -137,6 +141,8 @@ func failureReason(server string, err error) string {
 	}
 	msg := err.Error()
 	switch {
+	case kube.IsLoopback(server) && otherCertificate(msg):
+		return "port_shared"
 	case contains(msg, "executable file not found", "not found in %PATH%", "no such file or directory") && contains(msg, "exec", "getting credentials"):
 		return "no_tool"
 	case contains(msg, "getting credentials", "exec plugin", "exec: ", "Token has expired", "token has expired", "SSO session", "expired"):
@@ -149,6 +155,13 @@ func failureReason(server string, err error) string {
 		return "unreachable"
 	}
 	return "error"
+}
+
+// otherCertificate reports whether a TLS error says the server's certificate
+// is for other names than the one asked for ("x509: certificate is valid for
+// A, B, not C").
+func otherCertificate(msg string) bool {
+	return contains(msg, "certificate is valid for", "certificate is not valid for any names")
 }
 
 func contains(s string, subs ...string) bool {
@@ -415,13 +428,22 @@ func (m *Manager) folderHint(name string, err error) string {
 func explainFolder(c kube.Context, err error) string {
 	msg := err.Error()
 	switch {
+	case kube.IsLoopback(c.Server) && otherCertificate(msg):
+		addr := c.Server
+		if u, perr := url.Parse(c.Server); perr == nil && u.Host != "" {
+			addr = u.Host
+		}
+		return fmt.Sprintf("Port %s on this machine is shared: %s (from %s) points at it, but another cluster's tunnel holds it now, so the answer came with that cluster's certificate. "+
+			"Wayfinder gives each new tunnel port 16443 when it is free and keeps that port in the cluster's file after the tunnel closes, so several files can point at the same port. "+
+			"This cluster's own tunnel is closed: choose Open tunnel and Wayfinder gives it a free port. (%v)",
+			addr, c.Name, c.File, err)
 	case kube.IsLoopback(c.Server) && contains(msg, "refused", "connectex", "EOF", "reset by peer", "no answer", "i/o timeout"):
 		addr := c.Server
 		if u, perr := url.Parse(c.Server); perr == nil && u.Host != "" {
 			addr = u.Host
 		}
 		return fmt.Sprintf("%s (from %s) points at %s on this machine, which is a local tunnel, and nothing is answering there now. "+
-			"If this cluster comes from Wayfinder, open its tunnel there first (node wayfinder.cjs kube <account> <cluster>) and keep that window open while you use K-Vista, then try again. (%v)",
+			"If this cluster comes from Wayfinder, choose Open tunnel on K-Vista's Kubeconfig folder page, or open it in Wayfinder (node wayfinder.cjs kube <account> <cluster>), and keep that window open while you use K-Vista, then try again. (%v)",
 			c.Name, c.File, addr, err)
 	case contains(msg, "getting credentials", "exec plugin", "executable file not found", "exec: "):
 		return fmt.Sprintf("%s (from %s) signs in by running a command such as aws eks get-token, and that failed. "+

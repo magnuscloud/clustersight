@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
@@ -92,6 +95,9 @@ func LoadFolder(dir string, taken map[string]bool) (*Folder, error) {
 			f.Files = append(f.Files, ff)
 			continue
 		}
+		if p, ok := tunnelPorts.Load(filepath.Clean(filepath.Join(dir, name))); ok {
+			pinPort(cfg, p.(int))
+		}
 		ff.Contexts = f.add(name, cfg, used)
 		f.Files = append(f.Files, ff)
 	}
@@ -151,6 +157,41 @@ func readKubeconfig(path string, e fs.DirEntry) (*clientcmdapi.Config, string) {
 		return nil, "cannot resolve its paths: " + err.Error()
 	}
 	return cfg, ""
+}
+
+// tunnelPorts holds, by kubeconfig file path, the port of a tunnel K-Vista
+// had Wayfinder open and whose window is still open.
+var tunnelPorts sync.Map
+
+// SetTunnelPort makes K-Vista reach the tunnel clusters of one folder file
+// (those whose server is on this machine) on port, whatever port the file
+// names; port 0 stops that. Wayfinder rewrites every tunnel cluster's file
+// with port 16443 after each sign-in, while tunnels opened earlier still
+// listen on their own ports. Only K-Vista's copy in memory changes: the
+// file is never written.
+func SetTunnelPort(file string, port int) {
+	file = filepath.Clean(file)
+	if port <= 0 {
+		tunnelPorts.Delete(file)
+		return
+	}
+	tunnelPorts.Store(file, port)
+}
+
+// pinPort points cfg's local tunnel clusters at port, keeping each one's
+// tls-server-name (so the certificate is still checked).
+func pinPort(cfg *clientcmdapi.Config, port int) {
+	for _, c := range cfg.Clusters {
+		if !isLoopback(c.Server) {
+			continue
+		}
+		u, err := url.Parse(c.Server)
+		if err != nil {
+			continue
+		}
+		u.Host = net.JoinHostPort(u.Hostname(), strconv.Itoa(port))
+		c.Server = u.String()
+	}
 }
 
 var kubeconfigExt = regexp.MustCompile(`(?i)\.(ya?ml|json|conf|config|kubeconfig|kcfg)$`)

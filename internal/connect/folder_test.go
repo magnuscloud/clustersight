@@ -104,7 +104,15 @@ func TestExplainFolder(t *testing.T) {
 	if !strings.Contains(tunnel, "localhost:6443") || !strings.Contains(tunnel, "node wayfinder.cjs kube") {
 		t.Errorf("tunnel: %s", tunnel)
 	}
+	c.Server = "https://localhost:16443"
+	shared := explainFolder(c, errors.New("Get \"https://localhost:16443/version\": tls: failed to verify certificate: x509: certificate is valid for A.eks.amazonaws.com, kubernetes, not B.eks.amazonaws.com"))
+	if !strings.Contains(shared, "Port localhost:16443 on this machine is shared") || !strings.Contains(shared, "Open tunnel") {
+		t.Errorf("shared port: %s", shared)
+	}
 	c.Server = "https://ABC.gr7.eu-west-1.eks.amazonaws.com"
+	if s := explainFolder(c, errors.New("x509: certificate is valid for a, not b")); s != "" {
+		t.Errorf("not a local tunnel, got %s", s)
+	}
 	if s := explainFolder(c, errors.New("dial tcp: connection refused")); s != "" {
 		t.Errorf("not a local tunnel, got %s", s)
 	}
@@ -227,6 +235,8 @@ func TestFailureReason(t *testing.T) {
 	}{
 		{"https://localhost:6443", "Get \"https://localhost:6443/version\": dial tcp [::1]:6443: connectex: No connection could be made because the target machine actively refused it.", "tunnel_closed"},
 		{"https://127.0.0.1:4443", "dial tcp 127.0.0.1:4443: connect: connection refused", "tunnel_closed"},
+		{"https://localhost:16443", "Get \"https://localhost:16443/version\": tls: failed to verify certificate: x509: certificate is valid for 5B76C8.gr7.eu-central-1.eks.amazonaws.com, kubernetes, kubernetes.default, not BDEFC8.gr7.eu-central-1.eks.amazonaws.com", "port_shared"},
+		{"https://x.example", "tls: failed to verify certificate: x509: certificate is valid for y.example, not x.example", "error"},
 		{"https://ABC.gr7.eu-west-1.eks.amazonaws.com", "Get \"https://ABC/version\": getting credentials: exec: executable aws failed with exit code 255", "signin_expired"},
 		{"https://ABC.gr7.eu-west-1.eks.amazonaws.com", "Error when retrieving token from sso: Token has expired and refresh failed", "signin_expired"},
 		{"https://x.example", "getting credentials: exec: executable aws not found\n\nexec: \"aws\": executable file not found in %PATH%", "no_tool"},

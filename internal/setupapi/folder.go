@@ -117,7 +117,10 @@ func (s *Service) checkFolderClusters(st *FolderStatus) bool {
 		if c.Active {
 			continue
 		}
-		if c.Check == nil || (c.Check.State == "failed" && time.Since(c.Check.CheckedAt) > time.Minute) {
+		// A tunnel that opened since the last failed check is checked
+		// again at once, so the page shows it signed in.
+		reopened := c.Check != nil && c.Tunnel != nil && c.Tunnel.State == "ready" && c.Check.CheckedAt.Before(c.Tunnel.ReadyAt)
+		if c.Check == nil || (c.Check.State == "failed" && (reopened || time.Since(c.Check.CheckedAt) > time.Minute)) {
 			due = append(due, name)
 		}
 	}

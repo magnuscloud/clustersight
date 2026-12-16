@@ -296,3 +296,39 @@ func TestFolderSettingAndResolve(t *testing.T) {
 		t.Fatal("setting not forgotten")
 	}
 }
+
+// TestTunnelPortPin: while a tunnel K-Vista had Wayfinder open is up, its
+// port wins over the one in the file (Wayfinder rewrites every file at
+// 16443 after a sign-in), and the file itself is never touched.
+func TestTunnelPortPin(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "acme--dev-eks.json", wayfinderFile("acme--dev-eks", "16443"))
+	write(t, dir, "plain.yaml", single)
+	file := filepath.Join(dir, "acme--dev-eks.json")
+	SetTunnelPort(file, 50123)
+	defer SetTunnelPort(file, 0)
+	// Pinning a file without local clusters changes nothing.
+	SetTunnelPort(filepath.Join(dir, "plain.yaml"), 50124)
+	defer SetTunnelPort(filepath.Join(dir, "plain.yaml"), 0)
+
+	f, err := LoadFolder(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := f.Config.Clusters["acme--dev-eks.json/acme--dev-eks"]
+	if cl == nil || cl.Server != "https://localhost:50123" || cl.TLSServerName != "abc.gr7.eu-west-1.eks.amazonaws.com" {
+		t.Fatalf("pinned cluster: %+v", cl)
+	}
+	if got := f.Config.Clusters["plain.yaml/default"].Server; got != "https://10.9.9.9:6443" {
+		t.Fatalf("remote cluster changed: %s", got)
+	}
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), "localhost:16443") {
+		t.Fatal("the file was changed")
+	}
+
+	SetTunnelPort(file, 0)
+	f, _ = LoadFolder(dir, nil)
+	if got := f.Config.Clusters["acme--dev-eks.json/acme--dev-eks"].Server; got != "https://localhost:16443" {
+		t.Fatalf("after the window closed: %s", got)
+	}
+}

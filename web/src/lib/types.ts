@@ -569,7 +569,7 @@ export interface ClusterCheck {
   state: "checking" | "ok" | "failed";
   message?: string;
   /** Sorts a failure, for the folder page's sign-in column. */
-  reason?: "signin_expired" | "tunnel_closed" | "unreachable" | "denied" | "no_tool" | "error";
+  reason?: "signin_expired" | "port_shared" | "tunnel_closed" | "unreachable" | "denied" | "no_tool" | "error";
   checkedAt?: string;
   tookMs?: number;
 }
@@ -1120,11 +1120,13 @@ export interface WayfinderTarget {
 /** A request to Wayfinder to open one cluster's tunnel. */
 export interface TunnelJob {
   context: string;
-  state: "opening" | "ready" | "failed";
+  /** closed: its Wayfinder window was closed after the tunnel opened. */
+  state: "opening" | "ready" | "failed" | "closed";
   message?: string;
   target: WayfinderTarget;
   started: string;
   port?: number;
+  readyAt?: string;
 }
 
 /** How K-Vista runs Wayfinder on this machine. */

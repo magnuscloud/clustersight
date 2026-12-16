@@ -2,9 +2,16 @@ package wayfinder
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/pem"
 	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -187,21 +194,28 @@ func TestOpenerStartAndReady(t *testing.T) {
 	_ = os.Chtimes(file, old, old)
 
 	var mu sync.Mutex
-	var gotArgs []string
+	var gotArgs, pins []string
 	proc := &fakeProc{}
 	o := &Opener{
 		Poll:    10 * time.Millisecond,
 		Timeout: 5 * time.Second,
-		// 16443 is busy with another cluster's tunnel: answering there must
-		// not count until Wayfinder has rewritten this cluster's file.
-		PortOpen: func(port int) bool { return port == 16443 || port == 50123 },
+		// 16443 is held by another cluster's tunnel: it answers, but not
+		// for this cluster, so only 50123 counts.
+		Reach: func(f string) (int, bool) { p := localPort(f); return p, p == 50123 },
+		Pin: func(f string, port int) {
+			mu.Lock()
+			pins = append(pins, fmt.Sprintf("%s:%d", filepath.Base(f), port))
+			mu.Unlock()
+		},
 		Launch: func(node string, args []string) (Proc, error) {
 			mu.Lock()
 			gotArgs = append([]string{node}, args...)
 			mu.Unlock()
 			go func() {
-				time.Sleep(50 * time.Millisecond)
-				writeKC(t, file, "50123") // Wayfinder picked another port
+				time.Sleep(30 * time.Millisecond)
+				writeKC(t, file, "16443") // the window signed in: Wayfinder rewrote every file at 16443
+				time.Sleep(60 * time.Millisecond)
+				writeKC(t, file, "50123") // then its tunnel listened on another port
 			}()
 			return proc, nil
 		},
@@ -228,16 +242,75 @@ func TestOpenerStartAndReady(t *testing.T) {
 		t.Fatalf("job: %+v", j)
 	}
 	mu.Lock()
-	defer mu.Unlock()
 	want := "node /wf/wayfinder.cjs --home /h/.wayfinder kube workload-dev c --pause"
 	if strings.Join(gotArgs, " ") != want {
 		t.Fatalf("args %q", strings.Join(gotArgs, " "))
+	}
+	mu.Unlock()
+	// The port is pinned while the window is open, and let go when it closes.
+	waitFor(t, func() bool { mu.Lock(); defer mu.Unlock(); return len(pins) == 1 })
+	proc.done.Store(true)
+	waitState(t, o, "helios-001--workload-dev-c", "closed", "window was closed")
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(pins, ",") != "helios-001--workload-dev-c.yaml:50123,helios-001--workload-dev-c.yaml:0" {
+		t.Fatalf("pins %q", pins)
+	}
+}
+
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestReachChecksTheCertificate: a port that answers for another cluster
+// does not count as this cluster's tunnel.
+func TestReachChecksTheCertificate(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	defer srv.Close()
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "https://"))
+	file := filepath.Join(t.TempDir(), "c.yaml")
+	write := func(name string) {
+		kc := fmt.Sprintf(`apiVersion: v1
+kind: Config
+clusters:
+- name: c
+  cluster:
+    server: https://localhost:%s
+    tls-server-name: %s
+    certificate-authority-data: %s
+contexts:
+- name: c
+  context: {cluster: c, user: u}
+current-context: c
+users:
+- name: u
+  user: {token: x}
+`, port, name, base64.StdEncoding.EncodeToString(ca))
+		if err := os.WriteFile(file, []byte(kc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("example.com") // httptest's certificate is for example.com
+	if p, ok := reach(file); !ok || strconv.Itoa(p) != port {
+		t.Fatalf("own cluster: %d %v", p, ok)
+	}
+	write("BDEFC8.gr7.eu-central-1.eks.amazonaws.com")
+	if _, ok := reach(file); ok {
+		t.Fatal("another cluster's certificate counted as this cluster's tunnel")
 	}
 }
 
 func TestOpenerProductionNeedsReason(t *testing.T) {
 	var got []string
-	o := &Opener{Poll: 10 * time.Millisecond, Timeout: 100 * time.Millisecond, PortOpen: func(int) bool { return false },
+	o := &Opener{Poll: 10 * time.Millisecond, Timeout: 100 * time.Millisecond, Reach: func(string) (int, bool) { return 0, false },
 		Launch: func(_ string, args []string) (Proc, error) { got = args; p := &fakeProc{}; return p, nil }}
 	p := &Program{Node: "node", Script: "wf.cjs", Home: "h"}
 	tg := Target{Client: "c", Account: "prod", Resource: "eks", Prod: true}
@@ -258,7 +331,7 @@ func TestOpenerProductionNeedsReason(t *testing.T) {
 func TestOpenerWindowClosedAndTimeout(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "x.yaml")
 	proc := &fakeProc{}
-	o := &Opener{Poll: 5 * time.Millisecond, Timeout: time.Second, PortOpen: func(int) bool { return false },
+	o := &Opener{Poll: 5 * time.Millisecond, Timeout: time.Second, Reach: func(string) (int, bool) { return 0, false },
 		Launch: func(string, []string) (Proc, error) { return proc, nil }}
 	p := &Program{Node: "node", Script: "wf.cjs", Home: "h"}
 	if _, err := o.Start(p, Target{Account: "a", Resource: "r"}, "x", file, ""); err != nil {

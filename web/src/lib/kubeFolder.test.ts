@@ -146,7 +146,7 @@ describe("opening a Wayfinder tunnel", () => {
     signin: { method: "aws-sso" },
     check: { context: "acme--dev-eks", state: "failed", reason: "tunnel_closed", message: "connection refused" },
   } as FolderCluster;
-  const job = (state: "opening" | "ready" | "failed", message?: string) => ({
+  const job = (state: "opening" | "ready" | "failed" | "closed", message?: string) => ({
     context: "acme--dev-eks",
     state,
     message,
@@ -160,9 +160,14 @@ describe("opening a Wayfinder tunnel", () => {
     expect(needsTunnel({ ...base, local: false })).toBe(false);
     expect(needsTunnel({ ...base, active: true })).toBe(false);
     expect(needsTunnel({ ...base, check: { ...base.check!, reason: "signin_expired" } })).toBe(false);
+    expect(needsTunnel({ ...base, check: { ...base.check!, reason: "port_shared" } })).toBe(true);
+    expect(needsTunnel({ ...base, check: { ...base.check!, reason: "unreachable" } })).toBe(true);
+    expect(needsTunnel({ ...base, check: { ...base.check!, reason: "denied" } })).toBe(false);
+    expect(needsTunnel({ ...base, check: { ...base.check!, reason: "no_tool" } })).toBe(false);
     expect(needsTunnel({ ...base, check: { ...base.check!, state: "ok", reason: undefined } })).toBe(false);
     expect(needsTunnel({ ...base, tunnel: job("ready") })).toBe(false);
     expect(needsTunnel({ ...base, tunnel: job("failed") })).toBe(true);
+    expect(needsTunnel({ ...base, tunnel: job("closed") })).toBe(true);
   });
 
   it("shows the tunnel request in the sign-in column", () => {
@@ -179,6 +184,14 @@ describe("opening a Wayfinder tunnel", () => {
     expect(hasLocalClusters(undefined)).toBe(false);
     expect(hasLocalClusters(st({ clusters: { a: { ...base, local: false } } }))).toBe(false);
     expect(hasLocalClusters(st({ clusters: { a: { ...base, local: false }, b: base } }))).toBe(true);
+  });
+
+  it("names a shared port in the sign-in column", () => {
+    expect(signinStatus({ ...base, check: { ...base.check!, reason: "port_shared", message: "Port localhost:16443 is shared" } })).toMatchObject({
+      label: "Port shared, tunnel closed",
+      tone: "warning",
+      detail: "Port localhost:16443 is shared",
+    });
   });
 
   it("lists the clusters whose tunnels are closed, in the page's order", () => {
