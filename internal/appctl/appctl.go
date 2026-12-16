@@ -196,7 +196,10 @@ func (c *Controller) Status() Status {
 }
 
 // Handler serves GET /api/v1/app and the POSTs under it. POSTs only come
-// from a page on this computer (setupapi.LocalOnly).
+// from a page on this computer (setupapi.LocalOnly, and the API server's own
+// Host and Origin guard). Quit and Update also need {"confirm": true} in the
+// body, which the UI sends only from the button in its confirmation dialog
+// and the launcher sends for `kvista.cjs stop`.
 func (c *Controller) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Prefix, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, c.Status()) })
@@ -209,7 +212,26 @@ func (c *Controller) Handler() http.Handler {
 	return mux
 }
 
-func (c *Controller) quit(w http.ResponseWriter, _ *http.Request) {
+// errNotConfirmed answers a Quit or Update that wasn't confirmed.
+var errNotConfirmed = errors.New(`confirm first: send {"confirm": true} (the Quit and Update dialogs do this)`)
+
+// confirmed reports whether the request body is {"confirm": true}.
+func confirmed(w http.ResponseWriter, r *http.Request) bool {
+	var in struct {
+		Confirm bool `json:"confirm"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || !in.Confirm {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": errNotConfirmed.Error(), "needsConfirm": true})
+		return false
+	}
+	return true
+}
+
+func (c *Controller) quit(w http.ResponseWriter, r *http.Request) {
+	if !confirmed(w, r) {
+		return
+	}
 	if !c.canQuit {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Quit is not available here: K-Vista runs as a service."})
 		return
@@ -226,6 +248,9 @@ func (c *Controller) check(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Controller) apply(w http.ResponseWriter, r *http.Request) {
+	if !confirmed(w, r) {
+		return
+	}
 	if c.upd == nil {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": c.unavailable, "update": c.Status().Update})
 		return

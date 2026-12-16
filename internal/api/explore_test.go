@@ -134,6 +134,9 @@ func TestExploreIsReadOnly(t *testing.T) {
 	ts := exploreDemo(t)
 	for _, m := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
 		req, _ := http.NewRequest(m, ts.URL+"/api/v1/explore/list?type=pods", nil)
+		// Even with the page's own headers, writes are refused.
+		req.Header.Set("X-KVista-Request", "1")
+		req.Header.Set("Content-Type", "application/json")
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)

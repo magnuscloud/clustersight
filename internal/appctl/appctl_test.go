@@ -205,7 +205,11 @@ func TestStartRefusesWhenNothingToDo(t *testing.T) {
 }
 
 func post(h http.Handler, path string, local bool) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
+	return postBody(h, path, local, `{"confirm":true}`)
+}
+
+func postBody(h http.Handler, path string, local bool, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Host = "127.0.0.1:9100"
 	if local {
 		req.Header.Set("X-KVista-Request", "1")
@@ -230,6 +234,16 @@ func TestQuit(t *testing.T) {
 
 	if rec := post(h, Prefix+"/quit", false); rec.Code != http.StatusForbidden {
 		t.Fatalf("quit without the page's header = %d", rec.Code)
+	}
+	for _, body := range []string{"{}", `{"confirm":false}`, "", "not json"} {
+		if rec := postBody(h, Prefix+"/quit", true, body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needsConfirm") {
+			t.Fatalf("quit without confirm (%q) = %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	select {
+	case <-c.Exit():
+		t.Fatal("an unconfirmed quit stopped K-Vista")
+	case <-time.After(20 * time.Millisecond):
 	}
 	if rec := post(h, Prefix+"/quit", true); rec.Code != http.StatusOK {
 		t.Fatalf("quit = %d %s", rec.Code, rec.Body)
@@ -277,6 +291,12 @@ func TestUpdateRestartExitCode(t *testing.T) {
 	c.delay = time.Millisecond
 	c.upd.Build = func(context.Context) error { return nil }
 	c.upd.Verify = func(context.Context) (string, error) { return "v2", nil }
+	if rec := postBody(c.Handler(), Prefix+"/update/apply", true, "{}"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("apply without confirm = %d %s", rec.Code, rec.Body)
+	}
+	if s := c.upd.State(); s.Kind == "updating" || s.Kind == "restarting" {
+		t.Fatalf("an unconfirmed update started: %+v", s)
+	}
 	rec := post(c.Handler(), Prefix+"/update/apply", true)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("apply = %d %s", rec.Code, rec.Body)

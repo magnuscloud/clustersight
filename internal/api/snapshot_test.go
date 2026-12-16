@@ -52,7 +52,9 @@ func (s *slowInsp) Events(context.Context, inspect.EventFilter) ([]inspect.Event
 
 func get(h http.Handler) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/health", nil))
+	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req.Host = "127.0.0.1:8080"
+	h.ServeHTTP(rec, req)
 	return rec
 }
 

@@ -43,8 +43,20 @@ func (s *stubInspector) Events(_ context.Context, f inspect.EventFilter) ([]insp
 func do(t *testing.T, h http.Handler, method, target string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+	h.ServeHTTP(rec, localRequest(method, target))
 	return rec
+}
+
+// localRequest is what K-Vista's own page sends: to 127.0.0.1, and for a
+// write with the X-KVista-Request header and a JSON body.
+func localRequest(method, target string) *http.Request {
+	req := httptest.NewRequest(method, target, nil)
+	req.Host = "127.0.0.1:8080"
+	if method != http.MethodGet && method != http.MethodHead {
+		req.Header.Set("X-KVista-Request", "1")
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req
 }
 
 func TestReadEndpoints(t *testing.T) {

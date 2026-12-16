@@ -407,9 +407,9 @@ function dropLock(home, supervisor = process.pid) {
 }
 
 /** One JSON request to a K-Vista on 127.0.0.1. Resolves { status, body } or null. */
-function request(port, method, p, timeoutMs = 5000) {
+function request(port, method, p, timeoutMs = 5000, body = {}) {
   return new Promise((resolve) => {
-    const payload = method === "POST" ? "{}" : "";
+    const payload = method === "POST" ? JSON.stringify(body) : "";
     const headers = { Host: `127.0.0.1:${port}`, Accept: "application/json" };
     // The engine accepts writes to /api/v1/app only with these (see setupapi.LocalOnly).
     if (method === "POST") Object.assign(headers, { "Content-Type": "application/json", "X-KVista-Request": "1", "Content-Length": Buffer.byteLength(payload) });
@@ -449,7 +449,8 @@ async function waitGone(port, ms) {
 
 /** Asks a running K-Vista to quit; ends its processes if it doesn't. */
 async function stopRunning(port, id, kill = process.kill) {
-  await request(port, "POST", "/api/v1/app/quit");
+  // Quit needs { confirm: true }; `stop` is the person's own confirmation.
+  await request(port, "POST", "/api/v1/app/quit", 5000, { confirm: true });
   if (await waitGone(port, 15000)) return true;
   for (const pid of [id.supervisor, id.pid]) {
     if (Number.isInteger(pid) && pid > 0) { try { kill(pid, "SIGTERM"); } catch { /* gone */ } }

@@ -51,6 +51,7 @@ func isLoopback(addr string) bool {
 func newServeCommand(g *globalOptions) *cobra.Command {
 	var addr string
 	var verbose bool
+	var allowedHosts []string
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Run the read-only API server and web UI",
@@ -126,6 +127,12 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 			ctrl := appctl.FromEnv(version.Build(), isLoopback(addr))
 			opts = append(opts, api.WithApp(ctrl.Handler()))
 			go ctrl.CheckEvery(ctx, 8*time.Second, 6*time.Hour)
+			// The API answers only at localhost and IP addresses unless more
+			// names are given (stops DNS rebinding; see api.WithAllowedHosts).
+			if env := os.Getenv("KVISTA_ALLOWED_HOSTS"); env != "" {
+				allowedHosts = append(allowedHosts, env)
+			}
+			opts = append(opts, api.WithAllowedHosts(allowedHosts...))
 			server := api.NewServer(engine, web.FS(), log, opts...).WithLive(hub)
 			go server.SnapshotNamespaces(ctx)
 			srv := &http.Server{
@@ -176,6 +183,7 @@ func newServeCommand(g *globalOptions) *cobra.Command {
 	}
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "log every API request and cluster error to the terminal")
 	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8080", "listen address (use 0.0.0.0:8080 inside a cluster)")
+	cmd.Flags().StringSliceVar(&allowedHosts, "allowed-host", nil, "host name the API may also answer at, such as an Ingress name (localhost and IP addresses always work; also KVISTA_ALLOWED_HOSTS)")
 	return cmd
 }
 

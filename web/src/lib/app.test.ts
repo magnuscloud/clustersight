@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  appApi,
   showControls,
   showVersion,
   updateButton,
@@ -81,5 +82,33 @@ describe("versions", () => {
   it("names versions in the update texts", () => {
     expect(updateTitle(update({ kind: "available", latest: "0.6.0+abc1234" }))).toBe("Update K-Vista to 0.6.0 (abc1234)?");
     expect(updateOutcome("0.6.0+abc1234", "0.5.0+029325f")).toBe("K-Vista was updated from 0.5.0 (029325f) to 0.6.0 (abc1234).");
+  });
+});
+
+describe("appApi", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function record() {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    return calls;
+  }
+
+  it("confirms Quit and Update, with the page's header", async () => {
+    const calls = record();
+    await appApi.quit();
+    await appApi.apply();
+    await appApi.check();
+    expect(calls.map((c) => c.url)).toEqual(["/api/v1/app/quit", "/api/v1/app/update/apply", "/api/v1/app/update/check"]);
+    for (const c of calls) {
+      expect((c.init.headers as Record<string, string>)["X-KVista-Request"]).toBe("1");
+      expect((c.init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    }
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ confirm: true });
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ confirm: true });
+    expect(JSON.parse(calls[2].init.body as string)).toEqual({});
   });
 });

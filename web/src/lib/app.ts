@@ -59,14 +59,14 @@ export interface AppStatus {
 
 const BASE = "/api/v1/app";
 
-async function call<T>(path: string, post: boolean): Promise<T> {
+async function call<T>(path: string, post: boolean, payload: object = {}): Promise<T> {
   const res = await fetch(BASE + path, {
     method: post ? "POST" : "GET",
     cache: "no-store",
     headers: post
       ? { Accept: "application/json", "Content-Type": "application/json", "X-KVista-Request": "1" }
       : { Accept: "application/json" },
-    body: post ? "{}" : undefined,
+    body: post ? JSON.stringify(payload) : undefined,
   });
   let body: unknown = null;
   try {
@@ -93,9 +93,11 @@ export class AppError extends Error {
 
 export const appApi = {
   status: () => call<AppStatus>("", false),
-  quit: () => call<{ ok: boolean }>("/quit", true),
+  // The engine refuses Quit and Update without { confirm: true }. Call these
+  // only from the confirm button of their dialogs.
+  quit: () => call<{ ok: boolean }>("/quit", true, { confirm: true }),
   check: () => call<UpdateState>("/update/check", true),
-  apply: () => call<UpdateState>("/update/apply", true),
+  apply: () => call<UpdateState>("/update/apply", true, { confirm: true }),
 };
 
 /**

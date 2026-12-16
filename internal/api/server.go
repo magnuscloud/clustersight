@@ -49,6 +49,7 @@ type Server struct {
 	explain *explain.Explainer // nil: "Explain this" is hidden
 	snaps   *Snapshots         // nil: nothing is saved to disk
 	slots   chan struct{}      // concurrent log streams
+	hosts   []string           // extra host names the API answers at (see guard)
 	slotsMu sync.Once
 }
 
@@ -171,7 +172,7 @@ func (s *Server) Handler() http.Handler {
 		writeError(w, http.StatusNotFound, errors.New("unknown API endpoint"))
 	})
 	mux.Handle("/", s.uiHandler())
-	return s.logRequests(s.readOnly(securityHeaders(mux)))
+	return s.logRequests(securityHeaders(s.guard(s.readOnly(mux))))
 }
 
 // readOnly rejects every method that could change state. Nothing in the API
@@ -210,6 +211,8 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		// Other sites can't embed K-Vista's answers (<script>, <img>) either.
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
 }

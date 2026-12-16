@@ -149,9 +149,17 @@ const srv = http.createServer((req, res) => {
       root: process.env.KVISTA_LAUNCHER_ROOT });
   }
   if (req.method === "POST" && req.headers["x-kvista-request"] !== "1") return json(403, { error: "no" });
-  if (req.method === "POST" && req.url === "/api/v1/app/quit") { json(200, { ok: true }); return setTimeout(() => process.exit(0), 50); }
-  if (req.method === "POST" && req.url === "/api/v1/app/update/apply") { json(202, {}); return setTimeout(() => process.exit(${RESTART_CODE}), 50); }
-  json(404, {});
+  let body = "";
+  req.on("data", (c) => { body += c; });
+  req.on("end", () => {
+    // Like the engine: Quit and Update need { confirm: true }.
+    let confirm = false;
+    try { confirm = JSON.parse(body).confirm === true; } catch { /* not JSON */ }
+    if (req.method === "POST" && !confirm) return json(400, { error: "confirm first", needsConfirm: true });
+    if (req.method === "POST" && req.url === "/api/v1/app/quit") { json(200, { ok: true }); return setTimeout(() => process.exit(0), 50); }
+    if (req.method === "POST" && req.url === "/api/v1/app/update/apply") { json(202, {}); return setTimeout(() => process.exit(${RESTART_CODE}), 50); }
+    json(404, {});
+  });
 });
 srv.listen(port, "127.0.0.1");
 `;
@@ -163,12 +171,12 @@ function freePort() {
   });
 }
 
-function post(port, p) {
+function post(port, p, body = "{\"confirm\":true}") {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: "127.0.0.1", port, method: "POST", path: p, headers: { "X-KVista-Request": "1", "Content-Type": "application/json" } },
       (res) => { res.resume(); res.on("end", () => resolve(res.statusCode)); });
     req.on("error", reject);
-    req.end("{}");
+    req.end(body);
   });
 }
 
@@ -203,6 +211,7 @@ test("the launcher restarts the engine after Update, and stop ends it", { timeou
 
   // Update: the engine has built kvista-next and exits with RESTART_CODE.
   fs.writeFileSync(next, "v2");
+  assert.strictEqual(await post(port, "/api/v1/app/update/apply", "{}"), 400); // not confirmed
   assert.strictEqual(await post(port, "/api/v1/app/update/apply"), 202);
   const second = await waitFor(() => identify(port).then((id) => id && id.app === "kvista" && id.instance !== first.instance && id));
   assert.strictEqual(second.version, "v2");

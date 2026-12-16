@@ -460,7 +460,7 @@ The UI updates as the cluster changes. The engine watches nodes, pods, deploymen
 
 ### REST API
 
-All endpoints are `GET`. Any other method returns `405`, except the local setup API below.
+All endpoints are `GET`. Any other method returns `405`, except the local setup and app APIs below.
 
 | Endpoint | Description |
 |---|---|
@@ -480,7 +480,15 @@ All endpoints are `GET`. Any other method returns `405`, except the local setup 
 
 The **setup API** (`/api/v1/setup/...`: AWS sign-in, discovery, writing kubeconfig, switching context) is mounted only when K-Vista listens on a loopback address. It accepts requests only with a loopback `Host`, and its `POST`s need an `X-KVista-Request: 1` header and a JSON body, which other websites cannot send. It writes K-Vista's own files on your machine, never to a cluster.
 
-The **app API** (`GET /api/v1/app` for status; `POST /api/v1/app/quit`, `/api/v1/app/update/check` and `/api/v1/app/update/apply`) backs the Quit and Update buttons. Its `POST`s have the same loopback-only checks as the setup API, and Quit and Update are refused when K-Vista listens on a non-loopback address or runs in a container.
+The **app API** (`GET /api/v1/app` for status; `POST /api/v1/app/quit`, `/api/v1/app/update/check` and `/api/v1/app/update/apply`) backs the Quit and Update buttons. Its `POST`s have the same loopback-only checks as the setup API, and Quit and Update are refused when K-Vista listens on a non-loopback address or runs in a container. Quit and Update also need `{"confirm": true}` as the body; the UI sends it only from the confirm button of its Quit and Update dialogs, and `node kvista.cjs stop` sends it for you.
+
+**Protection from other websites.** Every `/api/` request, reads included, is refused with `403` when:
+
+- its `Host` is not `localhost`, an IP address or a name given with `--allowed-host` (or `KVISTA_ALLOWED_HOSTS`, comma-separated; `*` turns this check off). A page that points its own DNS name at 127.0.0.1 (DNS rebinding) still sends its own name, so it can't read or call the API.
+- the browser marks it as coming from another site or origin (`Sec-Fetch-Site`, `Origin`).
+- it is not a `GET` or `HEAD` and lacks `X-KVista-Request: 1` and a JSON body.
+
+The UI served by K-Vista and the Vite dev server (`npm run dev`, which proxies `/api` with the browser's own `Host`) pass these checks. If you put K-Vista in a cluster behind an Ingress name instead of `port-forward`, start it with `--allowed-host <that name>`.
 
 ### Run inside a cluster
 
