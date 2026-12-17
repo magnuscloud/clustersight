@@ -451,3 +451,25 @@ pre.yaml .ln { display: inline-block; width: 44px; padding-right: 12px; text-ali
 .members > li:first-child { border-top: none; }
 tr.stale > td, li.stale { opacity: .65; }
 .marked { opacity: .6; }
+
+/* Issue age and the "what changed" timeline */
+.chip.age { background: var(--unknown-bg); color: var(--unknown); white-space: nowrap; margin-left: 6px; }
+.timeline .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.timeline-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.timeline-table th, .timeline-table td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.timeline-table tr.suspect td { background: var(--warning-bg); }
+.timeline-marker td { background: var(--critical-bg); color: var(--critical); }
+.tl-kind { display: inline-block; min-width: 58px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+.tl-failure { color: var(--critical); }
+.tl-recovery { color: var(--healthy); }
+.tl-change { color: var(--accent); }
+.chip.suspect { background: var(--warning); color: #fff; margin-left: 6px; }
+.timeline .nowrap { white-space: nowrap; }
+.timeline .mono-wrap { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.timeline-sources { list-style: none; padding: 0; }
+.timeline-sources li { margin: 4px 0; }
+.timeline .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--unknown); }
+.timeline .dot-ok { background: var(--healthy); }
+.timeline .dot-empty { background: #94a3b8; }
+.timeline .dot-denied, .timeline .dot-unavailable { background: var(--critical); }
+.timeline .dot-skipped { background: var(--border); }

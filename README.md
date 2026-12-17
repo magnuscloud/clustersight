@@ -312,6 +312,40 @@ kvista report application-dev/payment-service        # one workload's RCA as Mar
 
 In `--demo` mode the sample cluster has a story for each rule family: a bad `DB_HOST` shipped in the latest rollout (`payment-service`), a halved memory limit (`notification-worker`), an image tag typo (`report-generator`), a renamed Secret key (`checkout-service`), a request no node fits (`spark-driver`), and a Job whose failure no rule explains (`ledger-reconcile-*`), which shows the *unknown* verdict.
 
+## What changed (timeline)
+
+The root-cause page has a **What changed** card: a timeline of the workload's last 1, 7 or 30 days (up to 90 through the API), newest first, read from the cluster and the cloud **when you open it**. K-Vista keeps no history of its own: there are no snapshots or history files on your computer, so the answer is the same from any machine that can reach the cluster.
+
+It brings together, each with its time:
+
+- **Rollouts.** Every ReplicaSet or ControllerRevision revision, with what it changed (image, env vars, ConfigMap and Secret references, resources, probes), and who last edited the workload (from `managedFields`: `kubectl`, Helm, Argo CD, ...).
+- **Pods.** Each container's last termination (OOMKilled, exit code, restart count) and when pods stopped or started being ready or could not be scheduled.
+- **Conditions and autoscaling.** When the Deployment lost availability or stopped progressing, Job results, HorizontalPodAutoscaler scaling and limits.
+- **Config.** When the ConfigMaps and Secrets the pods use were created or last changed, and by whom. Only times are read out, never values.
+- **Events.** All events about the workload, its pods and related objects, plus Warning events on its nodes. Kubernetes keeps events for about an hour by default, so older ones are gone.
+- **Nodes.** When each node the pods run on joined, went NotReady, was tainted or cordoned.
+- **Prometheus** *(if the cluster runs it)*: container restarts and unavailable replicas over the window, which shows when restarts began even after events expired.
+- **AWS CloudTrail** *(EKS)*: write calls on the EKS cluster and its node groups, the node instances and their Auto Scaling groups (`cloudtrail:LookupEvents`, the last 90 days).
+- **Azure Activity Log** *(AKS)*: writes on the AKS cluster and its node resource group (needs K-Vista's own Azure sign-in).
+
+K-Vista works out **when the problem began** (the oldest unhealthy pod's failure, the Deployment's lost availability or, with Prometheus, the start of the restarts) and marks the changes in the 6 hours before it as suspects, with a one-line summary such as *"The problem started about 3h ago. One change landed shortly before it: revision 4 changed image web:1 → web:2."* A source that cannot be read (no Prometheus, no permission, no cloud sign-in) is listed with the reason; the rest of the timeline still shows.
+
+**Cloud sign-in for the timeline.** For EKS, K-Vista uses the AWS sign-in it already has for that cluster (Connect AWS), or, for a kubeconfig that runs `aws eks get-token`, asks the AWS CLI for that profile's credentials (`aws configure export-credentials`, AWS CLI 2.9 or later). The credentials stay in memory. For AKS it uses K-Vista's own Azure sign-in (Manage > Kubeconfig folder > Azure sign-in); clusters reached through `kubelogin` without it show the Activity Log as not used. Container Insights (CloudWatch) and Azure Log Analytics are not read yet.
+
+**Read-only permissions the timeline uses**, beyond those of root-cause analysis:
+
+| Where | Permission |
+|---|---|
+| Kubernetes | `get`/`list` on `replicasets`, `controllerrevisions`, `horizontalpodautoscalers`, `jobs`, `nodes`, `events`, `persistentvolumeclaims`, `configmaps`, and `get` on the `secrets` the pods reference (to read when they changed; values are never shown). Without a permission the matching part is skipped and named. |
+| AWS | `cloudtrail:LookupEvents` (in `ReadOnlyAccess`; not in `ViewOnlyAccess`) |
+| Azure | `Microsoft.Insights/eventtypes/values/read` on the subscription or resource groups (in `Reader`) |
+
+**Issue age.** Every finding says how long it has been going on, from timestamps the cluster keeps: when the oldest affected pod stopped being ready or started failing, when a node went NotReady, when a claim was created, when a Job failed or a CronJob last succeeded, or when the first matching event was seen. When the cluster only shows that it is at least that old (for example a pod whose first failure was not recorded), the age reads like *for 3h+*. Grouped issues show the age of their oldest member.
+
+```bash
+curl 'http://localhost:8080/api/v1/timeline?namespace=application-dev&kind=Deployment&name=payment-service&days=7'
+```
+
 ## What to fix first
 
 A large cluster can produce hundreds of findings for a handful of real problems. K-Vista groups and ranks them so the few that matter come first:
@@ -490,6 +524,7 @@ All endpoints are `GET`. Any other method returns `405`, except the local setup 
 | `/api/v1/events?namespace=&type=Warning&limit=` | Events, newest first |
 | `/api/v1/watch` | Live change stream (Server-Sent Events): which kinds changed, no cluster data |
 | `/api/v1/rca?namespace=&kind=&name=` | Root-cause analysis of one workload (`kind` optional) |
+| `/api/v1/timeline?namespace=&kind=&name=[&days=7]` | What changed for one workload, read from the cluster and cloud now (`days` 1 to 90) |
 | `/api/v1/report?format=md\|pdf[&namespace=&kind=&name=]` | Download the health report with RCAs and the assessment, or one workload's RCA |
 | `/api/v1/report?format=md\|pdf&scope=assessment[&area=&system=1]` | Download the assessment report |
 | `/api/v1/assess?[area=network\|security\|config][&system=1]` | Networking, security and configuration findings with evidence |

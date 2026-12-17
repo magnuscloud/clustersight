@@ -30,6 +30,7 @@ import type {
   NodeInfo,
   PodInfo,
   RCAReport,
+  Timeline,
   RCATarget,
   Selection,
   SetupStatus,
@@ -324,6 +325,13 @@ export const api = {
     get<RCAReport>(
       "/rca",
       { namespace: t.namespace, kind: t.kind, name: t.name },
+      signal,
+    ),
+  /** The workload's "what changed" history over the last `days` days. */
+  timeline: (t: RCATarget, days: number, signal?: AbortSignal) =>
+    get<Timeline>(
+      "/timeline",
+      { namespace: t.namespace, kind: t.kind, name: t.name, days },
       signal,
     ),
   /** The assessment of every area; pages filter it, so they share one request. */

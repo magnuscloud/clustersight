@@ -193,3 +193,7 @@ func kv(m map[string]string) string {
 	}
 	return strings.Join(out, ",")
 }
+
+// DiffTemplates lists what changed in the pod template from a to b, with
+// sensitive values masked (for the "what changed" timeline).
+func DiffTemplates(a, b corev1.PodTemplateSpec) []Change { return diffTemplates(a, b) }

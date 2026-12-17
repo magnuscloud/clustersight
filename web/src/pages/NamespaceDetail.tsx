@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Empty, Page } from "../components/Page";
 import { StatusBadge } from "../components/StatusBadge";
+import { AgeChip } from "../components/Triage";
 import { api, findingTarget, rcaPath } from "../lib/api";
 import { age } from "../lib/format";
 import type { AssessFinding, NamespaceDetail as Detail } from "../lib/types";
@@ -437,7 +438,7 @@ function Findings({
                         )}
                       </td>
                       <td>
-                        {f.message}
+                        {f.message} <AgeChip since={f.since} atLeast={f.sinceAtLeast} from={f.sinceFrom} />
                         {f.evidence && f.evidence.length > 0 && (
                           <ul className="evidence">
                             {f.evidence.map((e) => (

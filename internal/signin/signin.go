@@ -9,6 +9,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -335,4 +336,72 @@ func readINI(path string) map[string]map[string]string {
 		cur[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
 	}
 	return out
+}
+
+// EKS is what an `aws eks get-token` exec entry says about its cluster.
+type EKS struct {
+	Cluster string
+	Region  string
+	// Env is what the AWS CLI needs to sign in the same way: the exec
+	// entry's variables and its profile.
+	Env []string
+}
+
+// EKSExec reads an `aws eks get-token` exec entry. ok is false for any other
+// way of signing in. server is the API server URL, whose host names the
+// region when the entry does not.
+func EKSExec(a *clientcmdapi.AuthInfo, server string, getenv func(string) string) (EKS, bool) {
+	if a == nil || a.Exec == nil {
+		return EKS{}, false
+	}
+	x := a.Exec
+	if c := command(x.Command); c != "aws" && c != "aws2" {
+		return EKS{}, false
+	}
+	e := EKS{Cluster: flagValue(x.Args, "--cluster-name"), Region: flagValue(x.Args, "--region")}
+	if e.Cluster == "" {
+		e.Cluster = flagValue(x.Args, "--cluster-id")
+	}
+	if e.Cluster == "" {
+		return EKS{}, false
+	}
+	vars := map[string]string{}
+	for _, v := range x.Env {
+		vars[v.Name] = v.Value
+		e.Env = append(e.Env, v.Name+"="+v.Value)
+	}
+	if p := flagValue(x.Args, "--profile"); p != "" {
+		e.Env = append(e.Env, "AWS_PROFILE="+p)
+	}
+	for _, k := range []string{"AWS_REGION", "AWS_DEFAULT_REGION"} {
+		if e.Region == "" {
+			e.Region = vars[k]
+		}
+		if e.Region == "" && getenv != nil {
+			e.Region = getenv(k)
+		}
+	}
+	if e.Region == "" {
+		e.Region = eksRegion(server)
+	}
+	if e.Region != "" {
+		e.Env = append(e.Env, "AWS_REGION="+e.Region)
+	}
+	return e, true
+}
+
+// eksRegion reads the region from an EKS endpoint such as
+// https://ABC.gr7.eu-west-1.eks.amazonaws.com.
+func eksRegion(server string) string {
+	host := server
+	if u, err := url.Parse(server); err == nil && u.Host != "" {
+		host = u.Hostname()
+	}
+	parts := strings.Split(host, ".")
+	for i := 1; i < len(parts); i++ {
+		if parts[i] == "eks" && i >= 1 {
+			return parts[i-1]
+		}
+	}
+	return ""
 }

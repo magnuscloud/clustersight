@@ -36,6 +36,10 @@ type FindingGroup struct {
 	System bool `json:"system,omitempty"`
 	// Stale says every member is an old failure (see Finding.Stale).
 	Stale bool `json:"stale,omitempty"`
+	// Since is when the oldest member's problem began (Finding.Since), and
+	// SinceAtLeast that it may be older still.
+	Since        *time.Time `json:"since,omitempty"`
+	SinceAtLeast bool       `json:"sinceAtLeast,omitempty"`
 }
 
 // cause is a root cause several findings can share.
@@ -267,6 +271,10 @@ func (h *ClusterHealth) rate(notes *triageNotes, m *clusterMeta) {
 		g.Stale = g.Stale && f.Stale
 		if f.Namespace != "" && !contains(g.Namespaces, f.Namespace) {
 			g.Namespaces = append(g.Namespaces, f.Namespace)
+		}
+		if f.Since != nil && (g.Since == nil || f.Since.Before(*g.Since)) {
+			t := *f.Since
+			g.Since, g.SinceAtLeast = &t, f.SinceAtLeast
 		}
 		if w := weightOf(f); w > weights[key] || !ok {
 			weights[key] = w

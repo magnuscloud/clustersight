@@ -17,6 +17,10 @@ export interface FixItem {
   link: string;
   system?: boolean;
   stale?: boolean;
+  /** When the problem began (health findings only; from the server). */
+  since?: string;
+  sinceAtLeast?: boolean;
+  sinceFrom?: string;
 }
 
 const ASSESS_TONE: Record<AssessSeverity, string> = { High: "critical", Medium: "warning", Low: "unknown" };
@@ -77,6 +81,9 @@ export function healthItem(g: FindingGroup, h: ClusterHealth): FixItem {
     link,
     system: g.system,
     stale: g.stale,
+    since: g.since ?? first?.since,
+    sinceAtLeast: g.since ? g.sinceAtLeast : first?.sinceAtLeast,
+    sinceFrom: g.count === 1 ? first?.sinceFrom : undefined,
   };
 }
 

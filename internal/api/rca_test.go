@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/magnuscloud/k-vista/internal/demo"
 	"github.com/magnuscloud/k-vista/internal/explain"
@@ -94,5 +95,31 @@ func TestExplainHiddenUnlessConfigured(t *testing.T) {
 	// The provider sees only the evidence bundle, which holds no Secret values.
 	if !strings.Contains(p.got, "payments-db-v2") || strings.Contains(p.got, "demo-placeholder") {
 		t.Errorf("bundle: %.200s", p.got)
+	}
+}
+
+func TestTimelineEndpoint(t *testing.T) {
+	h := demoServer()
+	rec := do(t, h, http.MethodGet, "/api/v1/timeline?namespace=application-dev&kind=deploy&name=payment-service&days=30")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var tl rca.Timeline
+	if err := json.Unmarshal(rec.Body.Bytes(), &tl); err != nil {
+		t.Fatal(err)
+	}
+	if tl.Target.Kind != "Deployment" || tl.Summary == "" || len(tl.Sources) == 0 {
+		t.Fatalf("timeline %+v", tl)
+	}
+	if d := tl.GeneratedAt.Sub(tl.From); d < 29*24*time.Hour || d > 31*24*time.Hour {
+		t.Fatalf("window %v", d)
+	}
+	for _, q := range []string{"days=0", "days=91", "days=x"} {
+		if rec := do(t, h, http.MethodGet, "/api/v1/timeline?namespace=a&name=b&"+q); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", q, rec.Code)
+		}
+	}
+	if rec := do(t, h, http.MethodGet, "/api/v1/timeline?namespace=application-dev&name=missing"); rec.Code != http.StatusNotFound {
+		t.Errorf("missing workload: %d", rec.Code)
 	}
 }

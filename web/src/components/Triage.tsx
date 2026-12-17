@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { findingTarget, rcaPath } from "../lib/api";
 import { DURATIONS, type Marks } from "../lib/marks";
+import { issueAge, when } from "../lib/format";
 import { ENV_LABEL, healthDetail, type FixItem } from "../lib/triage";
 import type { ClusterHealth, Env, Finding, FindingGroup } from "../lib/types";
 import { Empty } from "./Page";
@@ -25,6 +26,21 @@ export function Impact({ value }: { value: number }) {
   return (
     <span className={`impact impact-${tone}`} title="Impact from 0 to 100: severity, production or not, kind of problem, how many objects share it, and age">
       {value}
+    </span>
+  );
+}
+
+/** How long a problem has existed, from the server's own timestamps. */
+export function AgeChip({ since, atLeast, from }: { since?: string; atLeast?: boolean; from?: string }) {
+  const a = issueAge(since, atLeast);
+  if (!a) return null;
+  const why = from ? ` (${from})` : "";
+  const title = atLeast
+    ? `Started on or before ${when(since)}${why}. The cluster's record goes back no further.`
+    : `Started ${when(since)}${why}`;
+  return (
+    <span className="chip age" title={title}>
+      for {a}
     </span>
   );
 }
@@ -59,7 +75,8 @@ export function FixFirst({
               <div className="fix-body">
                 <div className="fix-title">
                   <StatusBadge status={i.tone} label={i.severity} /> <EnvBadge env={i.env} title={envRule} />{" "}
-                  <Link to={i.link}>{i.title}</Link>
+                  <Link to={i.link}>{i.title}</Link>{" "}
+                  <AgeChip since={i.since} atLeast={i.sinceAtLeast} from={i.sinceFrom} />
                 </div>
                 <div className="muted small">{i.detail}</div>
               </div>
@@ -86,6 +103,8 @@ function FindingRow({ f }: { f: Finding }) {
           {f.name}
         </ResourceLink>
       )}
+      {" "}
+      <AgeChip since={f.since} atLeast={f.sinceAtLeast} from={f.sinceFrom} />
       {f.stale && <span className="chip" title="An old failure nothing waits on">stale</span>}
       <div>{f.message}</div>
       {f.evidence && f.evidence.length > 0 && (
@@ -155,7 +174,8 @@ export function HealthGroups({
                     <FindingRow f={first} />
                   ) : (
                     <>
-                      <strong>{g.title}</strong> <span className="muted small">{isOpen ? "▾" : "▸"}</span>
+                      <strong>{g.title}</strong> <AgeChip since={g.since} atLeast={g.sinceAtLeast} from="the oldest problem in the group" />{" "}
+                      <span className="muted small">{isOpen ? "▾" : "▸"}</span>
                       <div className="muted small">{healthDetail(g, h)}</div>
                     </>
                   )}

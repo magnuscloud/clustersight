@@ -65,6 +65,12 @@ type Diagnoser interface {
 	DiagnoseAll(ctx context.Context, h *inspect.ClusterHealth, max int) []*rca.Report
 }
 
+// Timeliner reads one workload's "what changed" history from the cluster
+// (and cloud) on demand. The connection manager and rca.Engine implement it.
+type Timeliner interface {
+	Timeline(ctx context.Context, t rca.Target, window time.Duration) (*rca.Timeline, error)
+}
+
 // Assessor runs the networking, security and configuration assessment.
 type Assessor interface {
 	Assess(ctx context.Context, o assess.Options) (*assess.Report, error)
@@ -150,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/logs", s.logs)
 	mux.HandleFunc("GET /api/v1/watch", s.watch)
 	mux.HandleFunc("GET /api/v1/rca", s.rca)
+	mux.HandleFunc("GET /api/v1/timeline", s.timeline)
 	mux.HandleFunc("GET /api/v1/report", s.report)
 	mux.HandleFunc("GET /api/v1/assess", s.snap(s.assess))
 	mux.HandleFunc("GET /api/v1/clusters", s.clusters)
@@ -264,6 +271,7 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 	_, body["assess"] = s.insp.(Assessor)
 	_, body["clusters"] = s.insp.(Fleet)
 	_, body["finops"] = s.insp.(FinOpser)
+	_, body["timeline"] = s.insp.(Timeliner)
 	_, body["namespaces"] = s.insp.(NamespaceViewer)
 	_, body["explore"] = s.insp.(currentInspector)
 	_, body["charts"] = s.insp.(currentInspector)
@@ -437,6 +445,43 @@ func (s *Server) rca(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, s.log, func() (any, error) { return rep, err })
+}
+
+// timeline is one workload's "what changed" history. days picks the
+// window (1 to 90, default 7).
+func (s *Server) timeline(w http.ResponseWriter, r *http.Request) {
+	// Cloud histories can take a few calls each.
+	ctx, cancel := context.WithTimeout(r.Context(), 2*s.timeout)
+	defer cancel()
+	t, err := targetOf(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	window := rca.DefaultWindow
+	if d := r.URL.Query().Get("days"); d != "" {
+		n, err := strconv.Atoi(d)
+		if err != nil || n < 1 || n > 90 {
+			writeError(w, http.StatusBadRequest, errors.New("days must be a whole number from 1 to 90"))
+			return
+		}
+		window = time.Duration(n) * 24 * time.Hour
+	}
+	tl, ok := s.insp.(Timeliner)
+	if !ok {
+		if _, err := s.insp.Health(ctx); err != nil {
+			respond(w, s.log, func() (any, error) { return nil, err })
+			return
+		}
+		writeError(w, http.StatusNotImplemented, errors.New("the timeline is not available"))
+		return
+	}
+	res, err := tl.Timeline(ctx, t, window)
+	if errors.Is(err, rca.ErrNotFound) {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	respond(w, s.log, func() (any, error) { return res, err })
 }
 
 // report exports the health report (or one workload's RCA when a target

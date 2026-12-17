@@ -6,7 +6,7 @@ import { api, findingTarget, rcaPath, reportURL } from "../lib/api";
 import { useNamespace } from "../components/Filters";
 import { useApi } from "../lib/useApi";
 import { ResourceLink } from "../components/ResourceLink";
-import { EnvBadge, MarkControl, useShowSystem } from "../components/Triage";
+import { AgeChip, EnvBadge, MarkControl, useShowSystem } from "../components/Triage";
 import { useMarks } from "../lib/marks";
 
 /** Problems K-Vista can diagnose, and a form to diagnose any workload. */
@@ -102,7 +102,9 @@ export function Diagnose() {
                       {t.namespace}/{t.name}
                     </ResourceLink>
                   </td>
-                  <td>{f.message}</td>
+                  <td>
+                    {f.message} <AgeChip since={f.since} atLeast={f.sinceAtLeast} from={f.sinceFrom} />
+                  </td>
                   <td>
                     <Link className="btn btn-small btn-primary" to={rcaPath(t)}>
                       Diagnose

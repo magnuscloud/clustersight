@@ -21,6 +21,12 @@ export interface Finding {
   impact?: number;
   /** Key of the group it belongs to. */
   group?: string;
+  /** When the problem began, from the server's own timestamps. */
+  since?: string;
+  /** Which timestamp that is. */
+  sinceFrom?: string;
+  /** The problem is at least this old (the record goes back no further). */
+  sinceAtLeast?: boolean;
 }
 
 export type Env = "prod" | "nonprod" | "";
@@ -40,6 +46,9 @@ export interface FindingGroup {
   members: number[];
   system?: boolean;
   stale?: boolean;
+  /** When the group's oldest problem began. */
+  since?: string;
+  sinceAtLeast?: boolean;
 }
 
 export interface NamespaceHealth {
@@ -1234,4 +1243,43 @@ export interface AzureStatus {
   tenant?: string;
   subscriptions: AzureSubscription[];
   clusters: AzureCluster[];
+}
+
+/** One thing that happened to a workload, from the "what changed" timeline. */
+export interface TimelineEntry {
+  at: string;
+  end?: string;
+  /** rollout, pod, event, node, config, condition, autoscaler, job, prometheus, cloudtrail, activitylog. */
+  source: string;
+  kind: "change" | "failure" | "recovery" | "info";
+  object?: string;
+  title: string;
+  detail?: string;
+  count?: number;
+  actor?: string;
+  /** A change shortly before the problem began. */
+  suspect?: boolean;
+}
+
+export interface TimelineSource {
+  name: string;
+  label: string;
+  state: "ok" | "empty" | "denied" | "unavailable" | "skipped";
+  entries: number;
+  note?: string;
+}
+
+/** A workload's history, read from the cluster and cloud on demand. */
+export interface Timeline {
+  target: { kind: string; namespace: string; name: string };
+  context?: string;
+  generatedAt: string;
+  from: string;
+  since?: string;
+  sinceFrom?: string;
+  sinceAtLeast?: boolean;
+  summary: string;
+  entries: TimelineEntry[];
+  sources: TimelineSource[];
+  notes?: string[];
 }

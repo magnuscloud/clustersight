@@ -48,6 +48,15 @@ type workload struct {
 	// objects are Kind/name pairs whose events belong to this workload.
 	objects  map[string]bool
 	selector labels.Selector
+	// revs are the rollout revisions with their pod templates, newest
+	// first (for the timeline's per-revision changes).
+	revs []revTpl
+}
+
+// revTpl is one rollout revision and its pod template.
+type revTpl struct {
+	r   Revision
+	tpl corev1.PodTemplateSpec
 }
 
 // NormalizeKind maps kubectl-style kind names (deploy, sts, po, ...) to a
@@ -151,7 +160,7 @@ func resolveKind(ctx context.Context, cs kubernetes.Interface, kind, ns, name st
 				}
 			}
 		}
-		w.rollout = replicaSetRollout(d, mine)
+		w.rollout, w.revs = replicaSetRollout(d, mine)
 		pods, err := listPods(ctx, cs, ns, func(p *corev1.Pod) bool {
 			for _, o := range p.OwnerReferences {
 				if o.Kind == "ReplicaSet" && owned[o.Name] {
@@ -197,7 +206,7 @@ func resolveKind(ctx context.Context, cs kubernetes.Interface, kind, ns, name st
 					mine = append(mine, cr)
 				}
 			}
-			w.rollout = controllerRevisionRollout(mine, current)
+			w.rollout, w.revs = controllerRevisionRollout(mine, current)
 		}
 		pods, err := listPods(ctx, cs, ns, func(p *corev1.Pod) bool { return ownedBy(p.OwnerReferences, kind, name) })
 		if err != nil {
@@ -337,18 +346,14 @@ func jobStatus(j *batchv1.Job) *WorkloadStatus {
 
 const revisionAnnotation = "deployment.kubernetes.io/revision"
 
-func replicaSetRollout(d *appsv1.Deployment, rss []appsv1.ReplicaSet) *Rollout {
+func replicaSetRollout(d *appsv1.Deployment, rss []appsv1.ReplicaSet) (*Rollout, []revTpl) {
 	if len(rss) == 0 {
-		return nil
+		return nil, nil
 	}
-	type rev struct {
-		r   Revision
-		tpl corev1.PodTemplateSpec
-	}
-	revs := make([]rev, 0, len(rss))
+	revs := make([]revTpl, 0, len(rss))
 	for _, rs := range rss {
 		n, _ := strconv.ParseInt(rs.Annotations[revisionAnnotation], 10, 64)
-		revs = append(revs, rev{r: Revision{
+		revs = append(revs, revTpl{r: Revision{
 			Number: n, Name: rs.Name, CreatedAt: rs.CreationTimestamp.Time.UTC(), Images: images(rs.Spec.Template.Spec),
 			Replicas: rs.Status.Replicas, Ready: rs.Status.ReadyReplicas, ChangeCause: rs.Annotations["kubernetes.io/change-cause"],
 		}, tpl: rs.Spec.Template})
@@ -371,18 +376,14 @@ func replicaSetRollout(d *appsv1.Deployment, rss []appsv1.ReplicaSet) *Rollout {
 		ro.Previous = &p
 		ro.Changes = diffTemplates(revs[cur+1].tpl, revs[cur].tpl)
 	}
-	return ro
+	return ro, revs
 }
 
-func controllerRevisionRollout(crs []appsv1.ControllerRevision, current string) *Rollout {
+func controllerRevisionRollout(crs []appsv1.ControllerRevision, current string) (*Rollout, []revTpl) {
 	if len(crs) == 0 {
-		return nil
+		return nil, nil
 	}
-	type rev struct {
-		r   Revision
-		tpl corev1.PodTemplateSpec
-	}
-	var revs []rev
+	var revs []revTpl
 	for _, cr := range crs {
 		var data struct {
 			Spec struct {
@@ -390,7 +391,7 @@ func controllerRevisionRollout(crs []appsv1.ControllerRevision, current string) 
 			} `json:"spec"`
 		}
 		_ = json.Unmarshal(cr.Data.Raw, &data)
-		revs = append(revs, rev{r: Revision{Number: cr.Revision, Name: cr.Name, CreatedAt: cr.CreationTimestamp.Time.UTC(), Images: images(data.Spec.Template.Spec)}, tpl: data.Spec.Template})
+		revs = append(revs, revTpl{r: Revision{Number: cr.Revision, Name: cr.Name, CreatedAt: cr.CreationTimestamp.Time.UTC(), Images: images(data.Spec.Template.Spec)}, tpl: data.Spec.Template})
 	}
 	sort.Slice(revs, func(i, j int) bool { return revs[i].r.Number > revs[j].r.Number })
 	cur := 0
@@ -408,7 +409,7 @@ func controllerRevisionRollout(crs []appsv1.ControllerRevision, current string) 
 		ro.Previous = &p
 		ro.Changes = diffTemplates(revs[cur+1].tpl, revs[cur].tpl)
 	}
-	return ro
+	return ro, revs
 }
 
 func images(s corev1.PodSpec) []string {

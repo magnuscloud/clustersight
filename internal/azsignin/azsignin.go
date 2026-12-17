@@ -132,8 +132,11 @@ type Cluster struct {
 	Name          string `json:"name"`
 	Subscription  string `json:"subscription"`
 	ResourceGroup string `json:"resourceGroup"`
-	Location      string `json:"location,omitempty"`
-	Version       string `json:"version,omitempty"`
+	// NodeResourceGroup is the group AKS keeps the cluster's nodes, disks
+	// and load balancers in (MC_...).
+	NodeResourceGroup string `json:"nodeResourceGroup,omitempty"`
+	Location          string `json:"location,omitempty"`
+	Version           string `json:"version,omitempty"`
 	// Server is the API server URL, from the public or, for a private
 	// cluster, the private FQDN. Empty when Azure reports neither.
 	Server string `json:"server,omitempty"`
@@ -333,6 +336,7 @@ type managedCluster struct {
 	Props    struct {
 		FQDN              string `json:"fqdn"`
 		PrivateFQDN       string `json:"privateFQDN"`
+		NodeResourceGroup string `json:"nodeResourceGroup"`
 		KubernetesVersion string `json:"kubernetesVersion"`
 		AADProfile        *struct {
 			Managed bool `json:"managed"`
@@ -349,12 +353,13 @@ type managedCluster struct {
 
 func (mc managedCluster) cluster(sub string) Cluster {
 	c := Cluster{
-		ID:           mc.ID,
-		Name:         mc.Name,
-		Subscription: sub,
-		Location:     mc.Location,
-		Version:      mc.Props.KubernetesVersion,
-		Running:      !strings.EqualFold(mc.Props.PowerState.Code, "Stopped"),
+		ID:                mc.ID,
+		Name:              mc.Name,
+		Subscription:      sub,
+		Location:          mc.Location,
+		Version:           mc.Props.KubernetesVersion,
+		NodeResourceGroup: mc.Props.NodeResourceGroup,
+		Running:           !strings.EqualFold(mc.Props.PowerState.Code, "Stopped"),
 		// Entra tokens are accepted when AAD integration is on. Local accounts
 		// are not used by this sign-in.
 		EntraAuth: mc.Props.AADProfile != nil,

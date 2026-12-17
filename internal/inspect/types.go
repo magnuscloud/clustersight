@@ -98,6 +98,17 @@ type Finding struct {
 	Impact int `json:"impact"`
 	// Group is the key of the FindingGroup the finding belongs to.
 	Group string `json:"group,omitempty"`
+	// Since is when the problem began, read from the cluster's own
+	// timestamps (a condition's lastTransitionTime, a container's finish,
+	// the object's creation, an event's first time); nil when the server
+	// records none. K-Vista keeps no history of its own.
+	Since *time.Time `json:"since,omitempty"`
+	// SinceFrom says which timestamp Since came from, in words.
+	SinceFrom string `json:"sinceFrom,omitempty"`
+	// SinceAtLeast says the problem may be older than Since: the time comes
+	// from events, which the API server keeps for about an hour by default,
+	// or from the oldest object the cluster still keeps.
+	SinceAtLeast bool `json:"sinceAtLeast,omitempty"`
 }
 
 type NodeSummary struct {
@@ -153,6 +164,8 @@ type NodeInfo struct {
 	PodCount       int               `json:"podCount"`
 	Labels         map[string]string `json:"labels,omitempty"`
 	CreatedAt      time.Time         `json:"createdAt"`
+	// since is when each condition last changed, for issue age.
+	since map[string]Since
 }
 
 // JobInfo describes a Job (used for health; failed Job pods roll up here).
@@ -214,6 +227,8 @@ type DeploymentInfo struct {
 	Images    []string  `json:"images"`
 	Message   string    `json:"message,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
+	// since is when its problem began (DeploymentSince), for issue age.
+	since Since
 }
 
 // EventInfo describes a Kubernetes event.
@@ -226,4 +241,7 @@ type EventInfo struct {
 	Count     int32     `json:"count"`
 	Source    string    `json:"source"`
 	LastSeen  time.Time `json:"lastSeen"`
+	// FirstSeen is when the event first happened (firstTimestamp, or the
+	// eventTime of a newer-style event).
+	FirstSeen time.Time `json:"firstSeen,omitempty"`
 }

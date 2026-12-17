@@ -179,3 +179,6 @@ func buildNode(r Request) plan {
 		}}
 	}
 }
+
+// WorkloadPods is a regexp for the names of the pods a workload creates.
+func WorkloadPods(kind, name string) string { return workloadPods(kind, name) }

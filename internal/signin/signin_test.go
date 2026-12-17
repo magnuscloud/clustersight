@@ -201,3 +201,34 @@ func TestNoTokenEverReturned(t *testing.T) {
 		t.Fatalf("a token leaked: %+v", got)
 	}
 }
+
+func TestEKSExec(t *testing.T) {
+	a := &clientcmdapi.AuthInfo{Exec: &clientcmdapi.ExecConfig{Command: `C:\Program Files\Amazon\AWSCLIV2\aws.exe`,
+		Args: []string{"--region", "eu-west-1", "eks", "get-token", "--cluster-name", "shop", "--output", "json"},
+		Env:  []clientcmdapi.ExecEnvVar{{Name: "AWS_PROFILE", Value: "dev"}}}}
+	e, ok := EKSExec(a, "", nil)
+	if !ok || e.Cluster != "shop" || e.Region != "eu-west-1" || !contains(e.Env, "AWS_PROFILE=dev") {
+		t.Fatalf("%+v %v", e, ok)
+	}
+	a.Exec.Args = []string{"eks", "get-token", "--cluster-name=shop", "--profile", "ops"}
+	a.Exec.Env = nil
+	e, ok = EKSExec(a, "https://ABC123.gr7.ap-south-1.eks.amazonaws.com", func(string) string { return "" })
+	if !ok || e.Region != "ap-south-1" || !contains(e.Env, "AWS_PROFILE=ops") || !contains(e.Env, "AWS_REGION=ap-south-1") {
+		t.Fatalf("%+v", e)
+	}
+	if _, ok := EKSExec(&clientcmdapi.AuthInfo{Exec: &clientcmdapi.ExecConfig{Command: "kubelogin"}}, "", nil); ok {
+		t.Fatal("kubelogin read as EKS")
+	}
+	if _, ok := EKSExec(&clientcmdapi.AuthInfo{Token: "x"}, "", nil); ok {
+		t.Fatal("token read as EKS")
+	}
+}
+
+func contains(xs []string, s string) bool {
+	for _, x := range xs {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

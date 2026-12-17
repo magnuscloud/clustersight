@@ -7,6 +7,7 @@ import { age } from "../lib/format";
 import type { Cause, Citation, RCAReport, RCATarget } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { ObjectRefLink, ResourceLink } from "../components/ResourceLink";
+import { TimelineCard } from "../components/Timeline";
 
 const SOURCE_LABEL: Record<string, string> = {
   log: "Log",
@@ -99,6 +100,8 @@ function Report({
       ))}
 
       {r.verdict === "unknown" && <Unexplained r={r} />}
+
+      <TimelineCard target={target} />
 
       <Evidence r={r} />
 

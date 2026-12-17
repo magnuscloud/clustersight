@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, matches, memory } from "./format";
+import { age, issueAge, matches, memory, when } from "./format";
 
 describe("age", () => {
   const now = new Date("2026-01-02T00:00:00Z");
@@ -30,5 +30,24 @@ describe("matches", () => {
     expect(matches("PAY", "payments", "api")).toBe(true);
     expect(matches("zzz", "payments")).toBe(false);
     expect(matches("", "anything")).toBe(true);
+  });
+});
+
+describe("issueAge", () => {
+  const now = new Date("2026-01-02T00:00:00Z");
+  it("gives the age, marked when it is a lower bound", () => {
+    expect(issueAge("2026-01-01T21:00:00Z", false, now)).toBe("3h");
+    expect(issueAge("2026-01-01T21:00:00Z", true, now)).toBe("3h+");
+  });
+  it("is empty when there is no timestamp", () => {
+    expect(issueAge(undefined, false, now)).toBe("");
+    expect(issueAge("0001-01-01T00:00:00Z", true, now)).toBe("");
+  });
+});
+
+describe("when", () => {
+  it("formats a timestamp and handles missing ones", () => {
+    expect(when("2026-01-01T21:00:00Z")).not.toBe("-");
+    expect(when(undefined)).toBe("-");
   });
 });

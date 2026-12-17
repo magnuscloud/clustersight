@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/magnuscloud/k-vista/internal/inspect"
 )
@@ -73,4 +74,14 @@ func DiagnoseFindings(ctx context.Context, src Source, h *inspect.ClusterHealth,
 	}
 	sort.SliceStable(out, func(i, j int) bool { return score(out[i]) > score(out[j]) })
 	return out
+}
+
+// Timeline reads one workload's "what changed" history from the cluster and
+// its Prometheus (no cloud history: the engine has no cloud sign-in).
+func (e Engine) Timeline(ctx context.Context, t Target, window time.Duration) (*Timeline, error) {
+	o := TimelineOptions{Context: e.ContextName(), Window: window}
+	if c := e.Charts(); c != nil {
+		o.Metrics = c
+	}
+	return BuildTimeline(ctx, e.Inspector, t, o)
 }

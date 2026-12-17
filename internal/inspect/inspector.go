@@ -198,6 +198,12 @@ func nodeInfo(n *corev1.Node) NodeInfo {
 				ni.Conditions = append(ni.Conditions, string(c.Type))
 			}
 		}
+		if s := NodeSince(n, c.Type); !s.IsZero() {
+			if ni.since == nil {
+				ni.since = map[string]Since{}
+			}
+			ni.since[string(c.Type)] = s
+		}
 	}
 	if ni.Status == StatusHealthy && (len(ni.Conditions) > 0 || ni.Unschedulable) {
 		ni.Status = StatusWarning
@@ -463,6 +469,7 @@ func deploymentInfo(d *appsv1.Deployment) DeploymentInfo {
 			di.Message = c.Message
 		}
 	}
+	di.since = DeploymentSince(d)
 	switch {
 	case desired == 0:
 		di.Status = StatusHealthy // intentionally scaled to zero
@@ -488,6 +495,13 @@ func eventInfo(e *corev1.Event) EventInfo {
 	if src == "" {
 		src = e.ReportingController
 	}
+	first := e.FirstTimestamp.Time
+	if first.IsZero() {
+		first = e.EventTime.Time
+	}
+	if first.IsZero() || first.After(last) {
+		first = last
+	}
 	count := e.Count
 	if count == 0 {
 		count = 1
@@ -501,6 +515,7 @@ func eventInfo(e *corev1.Event) EventInfo {
 		Count:     count,
 		Source:    src,
 		LastSeen:  last,
+		FirstSeen: first,
 	}
 }
 

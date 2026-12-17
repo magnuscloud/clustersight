@@ -23,6 +23,8 @@ type fakeAzure struct {
 	tokenHits map[string]int
 	srv       *httptest.Server
 	seenAuth  []string
+	// activityFilter is the last Activity Log $filter asked for.
+	activityFilter string
 }
 
 func newFakeAzure(t *testing.T, f *fakeAzure) *Client {
@@ -118,6 +120,29 @@ func newFakeAzure(t *testing.T, f *fakeAzure) *Client {
 	mux.HandleFunc("/subscriptions/sub-b/providers/Microsoft.ContainerService/managedClusters", func(w http.ResponseWriter, r *http.Request) {
 		f.record(r)
 		writeJSON(w, map[string]any{"value": []any{}})
+	})
+	mux.HandleFunc("/subscriptions/sub-a/providers/Microsoft.Insights/eventtypes/management/values", func(w http.ResponseWriter, r *http.Request) {
+		f.record(r)
+		f.mu.Lock()
+		if q := r.URL.Query().Get("$filter"); q != "" {
+			f.activityFilter = q
+		}
+		f.mu.Unlock()
+		if r.URL.Query().Get("page") == "2" {
+			writeJSON(w, map[string]any{"value": []any{
+				map[string]any{"eventTimestamp": "2026-12-16T09:00:00Z", "operationName": map[string]string{"value": "Microsoft.ContainerService/managedClusters/write", "localizedValue": "Create or Update Managed Cluster"},
+					"status": map[string]string{"value": "Failed"}, "category": map[string]string{"value": "Administrative"}, "caller": "bob@example.com", "resourceId": "/x"},
+			}})
+			return
+		}
+		writeJSON(w, map[string]any{"value": []any{
+			map[string]any{"eventTimestamp": "2026-12-16T10:00:05Z", "operationName": map[string]string{"value": "Microsoft.ContainerService/managedClusters/agentPools/write", "localizedValue": "Create or Update Agent Pool"},
+				"status": map[string]string{"value": "Succeeded"}, "category": map[string]string{"value": "Administrative"}, "caller": "alice@example.com", "resourceId": "/x/agentPools/np1"},
+			map[string]any{"eventTimestamp": "2026-12-16T10:00:00Z", "operationName": map[string]string{"value": "Microsoft.ContainerService/managedClusters/agentPools/write"},
+				"status": map[string]string{"value": "Started"}, "category": map[string]string{"value": "Administrative"}},
+			map[string]any{"eventTimestamp": "2026-12-16T09:30:00Z", "operationName": map[string]string{"value": "Microsoft.ContainerService/managedClusters/listClusterUserCredential/action"},
+				"status": map[string]string{"value": "Succeeded"}, "category": map[string]string{"value": "Administrative"}},
+		}, "nextLink": f.srv.URL + r.URL.Path + "?page=2"})
 	})
 	f.srv = httptest.NewServer(mux)
 	t.Cleanup(f.srv.Close)
@@ -368,3 +393,31 @@ func TestOAuthErrorKeepsFirstLineOnly(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestActivityLogKeepsOutcomesOfChanges(t *testing.T) {
+	f := &fakeAzure{}
+	c := newFakeAzure(t, f)
+	s := signIn(t, c)
+	from := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	evs, err := c.ActivityLog(context.Background(), s, "sub-a", "/subscriptions/sub-a/resourceGroups/rg-one/providers/Microsoft.ContainerService/managedClusters/aks-one", "", from, from.Add(7*24*time.Hour), 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 2 || evs[0].Name != "Create or Update Agent Pool" || evs[0].Caller != "alice@example.com" || evs[1].Status != "Failed" {
+		t.Fatalf("events = %+v", evs)
+	}
+	f.mu.Lock()
+	got := f.activityFilter
+	f.mu.Unlock()
+	if !strings.Contains(got, "resourceUri eq '/subscriptions/sub-a/resourceGroups/rg-one/") || !strings.Contains(f.activityFilter, "eventTimestamp ge '2026-12-09T12:00:00Z'") {
+		t.Fatalf("filter = %q", got)
+	}
+	if _, err := c.ActivityLog(context.Background(), s, "sub-a", "", "MC_rg_o'brien", from, from, 5); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !strings.Contains(f.activityFilter, "resourceGroupName eq 'MC_rg_o''brien'") {
+		t.Fatalf("filter = %q", f.activityFilter)
+	}
+}

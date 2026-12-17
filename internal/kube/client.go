@@ -284,3 +284,22 @@ func ReadFolder(opts Options) (*Folder, error) {
 	}
 	return LoadFolder(opts.Folder, nil)
 }
+
+// AuthFor returns how a context signs in (its kubeconfig user) and its API
+// server address, from the same kubeconfig K-Vista connects with.
+func AuthFor(opts Options, context string) (*clientcmdapi.AuthInfo, string, error) {
+	cc, _, _ := load(opts)
+	raw, err := cc.RawConfig()
+	if err != nil {
+		return nil, "", fmt.Errorf("loading kubeconfig: %w", err)
+	}
+	c, ok := raw.Contexts[context]
+	if !ok {
+		return nil, "", fmt.Errorf("no context %q in the kubeconfig", context)
+	}
+	server := ""
+	if cl, ok := raw.Clusters[c.Cluster]; ok {
+		server = cl.Server
+	}
+	return raw.AuthInfos[c.AuthInfo], server, nil
+}

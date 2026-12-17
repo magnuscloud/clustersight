@@ -10,6 +10,29 @@ export function age(iso: string | undefined, now: Date = new Date()): string {
   return `${Math.floor(s / 86400)}d`;
 }
 
+/**
+ * How long a problem has existed, from the server's timestamp: "3h", or
+ * "3h+" when the server's record goes back no further. "" when unknown.
+ */
+export function issueAge(since: string | undefined, atLeast?: boolean, now: Date = new Date()): string {
+  const a = age(since, now);
+  if (a === "-") return "";
+  return atLeast ? `${a}+` : a;
+}
+
+/** A server timestamp in the viewer's own time, e.g. "17 Dec, 14:05". */
+export function when(iso: string | undefined): string {
+  if (!iso) return "-";
+  const t = Date.parse(iso);
+  if (Number.isNaN(t) || t <= 0) return "-";
+  return new Date(t).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** Converts Kubernetes memory quantities (Ki/Mi/Gi) into a readable GiB value. */
 export function memory(q: string): string {
   const m = /^(\d+(?:\.\d+)?)(Ki|Mi|Gi|Ti|K|M|G|T)?$/.exec(q);
